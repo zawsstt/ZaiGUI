@@ -39,7 +39,7 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 ## Features
 
-**Official capability fusion (new in 0.4.0)** — plugin marketplace panel (browse / install / update / toggle ZCode CLI plugins), hooks management & trust review (7 event groups, first-use manual review, fail-closed, run visualization), unified background-task panel (background bash / workflows / subagents / monitors aggregated, unified cancel), hosted off-peak queue, dynamic workflows DWF (run timeline & resume, saved-workflow management, dedicated create/amend approval views, in-run questions escalated to the user), enhanced permission responses (once / session / project scopes + deny reason), advanced settings page (whitelisted read/write of 20 official config keys), agents settings aligned with official semantics (dual scope / reserved names / project-scope stripping / full fields / two-way state); protocol face cross-checked against the official open-source source of truth across all 105 methods, with event replay after disconnects
+**Official capability fusion (new in 1.0.0)** — plugin marketplace panel (browse / install / update / toggle ZCode CLI plugins), hooks management & trust review (7 event groups, first-use manual review, fail-closed, run visualization), unified background-task panel (background bash / workflows / subagents / monitors aggregated, unified cancel), hosted off-peak queue, dynamic workflows DWF (run timeline & resume, saved-workflow management, dedicated create/amend approval views, in-run questions escalated to the user), enhanced permission responses (once / session / project scopes + deny reason), advanced settings page (whitelisted read/write of 20 official config keys), agents settings aligned with official semantics (dual scope / reserved names / project-scope stripping / full fields / two-way state); protocol face cross-checked against the official open-source source of truth across all 105 methods, with event replay after disconnects
 
 **Chat** — streaming output (thinking / content / tool calls rendered live), Markdown / Mermaid / code highlighting, thinking-time stats, message queuing (Enter while generating queues the message; queued cards can be sent or removed instantly, or steered into the running turn — the AI receives the instruction mid-turn and adjusts course without interruption, steered messages carry a ⚡ badge), edit-and-resend for the latest user message (auto rewinds that turn and regenerates), in-session scheduled sends (preset time + prompt fired automatically, with target model / new-session options and a cross-session task list), Ctrl+F in-session search (case / whole-word / regex), message anchor navigation (user-message dots + hover preview)
 
@@ -65,7 +65,7 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 ## Screenshots
 
-(All taken from ZaiGUI 0.4.0 — dev mode with mock demo data, identical rendering to the in-IDE webview)
+(All taken from ZaiGUI 1.0.0 — dev mode with mock demo data, identical rendering to the in-IDE webview)
 
 **Chat & Subagents**
 
@@ -75,12 +75,12 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 | **History (search / rename / bulk delete)** | **Welcome (idle state: preset mode & thought level)** |
 | ![History](docs/screenshots/zaigui-history.png) | ![Welcome](docs/screenshots/zaigui-welcome.png) |
 
-**Approvals & Background Tasks (0.4.0 permission enhancements)**
+**Approvals & Background Tasks (1.0.0 permission enhancements)**
 
 | Plan approval (ExitPlanMode): full plan + approve / reject feedback | Tool approval: once / remember for session / remember for project + deny reason |
 | :---: | :---: |
 | ![Plan approval](docs/screenshots/zaigui-plan-approval.png) | ![Tool approval](docs/screenshots/zaigui-permission.png) |
-| **Unified background-task panel: agent / bash / workflow / dynamic_workflow / monitor_mcp, cancellable (0.4.0)** | |
+| **Unified background-task panel: agent / bash / workflow / dynamic_workflow / monitor_mcp, cancellable (1.0.0)** | |
 | ![Background tasks](docs/screenshots/zaigui-bgtasks.png) | |
 
 **Input Enhancements**
@@ -89,16 +89,16 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 | :---: | :---: |
 | ![@ file completion](docs/screenshots/zaigui-input-at.png) | ![/ skill completion](docs/screenshots/zaigui-input-slash.png) |
 
-**Settings (five new tabs in 0.4.0: Marketplace / Hooks / Off-peak / Workflows / Advanced)**
+**Settings (five new tabs in 1.0.0: Marketplace / Hooks / Off-peak / Workflows / Advanced)**
 
 | Basic (theme / font / language / environment) | Models (built-in channels + third-party toggles) |
 | :---: | :---: |
 | ![Basic](docs/screenshots/zaigui-settings-basic.png) | ![Models](docs/screenshots/zaigui-settings-models.png) |
-| **Plugin marketplace: browse / install / update / toggle (0.4.0)** | **Hooks: 7-event view + trust review (0.4.0)** |
+| **Plugin marketplace: browse / install / update / toggle (1.0.0)** | **Hooks: 7-event view + trust review (1.0.0)** |
 | ![Marketplace](docs/screenshots/zaigui-settings-market.png) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png) |
-| **Advanced: 20 official ConfigKeys (0.4.0)** | **Off-peak queue (0.4.0)** |
+| **Advanced: 20 official ConfigKeys (1.0.0)** | **Off-peak queue (1.0.0)** |
 | ![Advanced](docs/screenshots/zaigui-settings-advanced.png) | ![Off-peak](docs/screenshots/zaigui-settings-offpeak.png) |
-| **Workflows: saved workflows, script + mermaid (0.4.0)** | **Agent editor: full official-semantics fields (0.4.0)** |
+| **Workflows: saved workflows, script + mermaid (1.0.0)** | **Agent editor: full official-semantics fields (1.0.0)** |
 | ![Workflows](docs/screenshots/zaigui-settings-workflows.png) | ![Agents](docs/screenshots/zaigui-settings-agents.png) |
 | **Usage** | **Memory** |
 | ![Usage](docs/screenshots/zaigui-settings-usage.png) | ![Memory](docs/screenshots/zaigui-settings-memory.png) |

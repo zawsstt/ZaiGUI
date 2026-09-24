@@ -23,6 +23,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "1.0.0",
+    "date": "2026-09-24",
+    "zh": {
+      "sections": [
+        {
+          "title": "新增",
+          "items": [
+            "**独立版本线**：ZaiGUI 脱离上游 0.x 版本号，自此起独立演进（1.0.0 为首个对外发布版）",
+            "界面样式对齐 ZCode 官方客户端视觉（主题 token 级对齐）",
+            "品牌图标全链替换为 ZaiGUI 新 logo（欢迎页/设置页/市场图标）",
+            "其余能力同 0.4.0 内部里程碑（官方开源能力融合全家：插件市场/hooks/后台任务/off-peak/动态工作流/权限增强/高级配置）"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Added",
+          "items": [
+            "**Independent version line**: ZaiGUI branches off the upstream 0.x numbering; 1.0.0 is the first public release",
+            "UI restyled to match the official ZCode client visual language (theme-token level)",
+            "New ZaiGUI logo applied across welcome page, settings and the marketplace icon",
+            "Capabilities identical to internal milestone 0.4.0 (full official-opensource fusion: marketplace / hooks / background tasks / off-peak / dynamic workflows / permission scopes / advanced config)"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "0.4.0",
     "date": "2026-09-24",
     "zh": {

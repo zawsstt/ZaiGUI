@@ -1,7 +1,8 @@
 /**
  * CSS 变量定义（暗+亮双主题）
  *
- * 配色来源：cc-gui variables.less（规划文档第三节）
+ * 配色来源：ZCode 官方客户端暗色主题取色（暖调近黑 + 官方橙 accent），
+ *           历史基线为 cc-gui variables.less（规划文档第三节），变量名全部保留
  * 切换机制：document.documentElement.setAttribute('data-theme', 'dark'|'light')
  *
  * 用法：在任意 .less 里写 `background: var(--bg-primary);`
@@ -10,27 +11,27 @@
 /* ============ 默认：暗色主题 ============ */
 :root {
   /* 背景层级 */
-  --bg-primary: #1e1e1e;     /* 主背景 */
+  --bg-primary: #1b1b1a;     /* 主背景（官方暖黑，非 VS Code 冷黑） */
   --bg-chat: var(--bg-primary); /* 聊天区背景（cc-gui：用户可自定义）*/
-  --bg-secondary: #252526;   /* 次背景（侧栏、输入区） */
-  --bg-tertiary: #2b2d31;    /* 三级背景 */
-  --bg-elevated: #2d2d2d;    /* 凸起卡片 */
-  --bg-hover: #35373c;
-  --bg-active: #37373d;
+  --bg-secondary: #202020;   /* 次背景（侧栏、输入区） */
+  --bg-tertiary: #262625;    /* 三级背景 */
+  --bg-elevated: #2a2a29;    /* 凸起卡片 */
+  --bg-hover: #2f2f2e;
+  --bg-active: #353534;
   --bg-overlay: rgba(0, 0, 0, 0.4);
 
   /* 边框 */
-  --border-primary: #3a3a3a;
-  --border-secondary: #2d2d2d;
+  --border-primary: #343432;
+  --border-secondary: #2a2a29;
   --border-hover: #4a4a4f;   /* cc-gui：按钮/输入框 hover 边框 */
-  --border-focus: #007fd4;
+  --border-focus: #ec8b33;   /* 官方橙：focus 描边对齐 accent */
 
   /* 文字层级 */
-  --text-primary: #cccccc;
-  --text-secondary: #e0e0e0;
-  --text-tertiary: #858585;
-  --text-muted: #666666;
-  --text-placeholder: #6e6e6e;
+  --text-primary: #d6d6d4;
+  --text-secondary: #ebebe9;
+  --text-tertiary: #8f8f8c;
+  --text-muted: #6b6b68;
+  --text-placeholder: #70706d;
 
   /* 字号规范（四档，主题无关；设置页各视图统一引用，新页面勿再硬编码 px）
    * 页面标题 16/600 · 小节标题 13/600（分组/卡片组标题）· 正文 12（列表项/卡片名/
@@ -45,8 +46,15 @@
   --accent-primary: #007fd4;   /* VSCode 蓝 */
   --accent-primary-hover: #026ec1; /* cc-gui */
   --accent-primary-active: #0060a0; /* cc-gui */
-  --accent-hover: #1a8de4;
+  --accent-hover: #f49b47;
   --accent-secondary: #4a90e2; /* cc-gui：新会话按钮 hover 边框 */
+
+  /* 官方客户端主题 accent（ZCode 橙：完全访问盾/升级按钮/进度条那支橙）
+     + 语义状态色；亮色主题下同名 token 取加深值（见 [data-theme='light']）*/
+  --accent: #ec8b33;
+  --accent-weak: rgba(236, 139, 51, 0.14);
+  --success: #45b881;
+  --info: #5b8def;
   --anchor-compact: #e5a94f; /* 锚点轨道压缩徽章橙（暗底提亮）*/
 
   /* 消息角色色 */
@@ -137,11 +145,11 @@
   /* 按钮（cc-gui ChatInputBox variables.css）*/
   --button-bg: transparent;
   --button-hover: rgba(255, 255, 255, 0.1);
-  --button-primary: #007fd4;
+  --button-primary: var(--accent); /* 主动作按钮：官方橙（原 VSCode 蓝）*/
   --button-disabled: #555;
   --error-color: #f44336;
   --color-button-text: #ffffff;
-  --color-button-accent-hover-bg: rgba(0, 127, 212, 0.15);
+  --color-button-accent-hover-bg: var(--accent-weak);
   --color-button-success-bg: rgba(76, 175, 80, 0.15);
   --color-button-success-border: rgba(76, 175, 80, 0.5);
   --color-button-success-hover-bg: rgba(76, 175, 80, 0.25);
@@ -150,7 +158,7 @@
   /* 输入框（cc-gui，作用域 .chat-input-box）*/
   --input-bg: var(--bg-chat, #1e1e1e);
   --input-border: #3e3e42;
-  --input-focus-border: #007fd4;
+  --input-focus-border: var(--accent); /* focus 描边对齐官方橙 */
   --input-placeholder: #666;
 
   /* 字体 */
@@ -174,7 +182,7 @@
   --border-primary: #d4d4d4;
   --border-secondary: #e0e0e0;
   --border-hover: #a0a0a0;
-  --border-focus: #0078d4;
+  --border-focus: var(--accent); /* 与暗色同步：focus 描边对齐官方橙（亮色取加深值）*/
 
   /* 文字层级 */
   --text-primary: #333333;
@@ -187,9 +195,15 @@
   --accent-primary: #0066b8;
   --accent-primary-hover: #106ebe;
   --accent-primary-active: #005a9e;
-  --accent-hover: #0078d4;
+  --accent-hover: #e8842e;
   --accent-secondary: #2b88d8;
   --anchor-compact: #d18616; /* 锚点轨道压缩徽章橙（VSCode 警示橙）*/
+
+  /* 官方客户端主题 accent（与暗色同一组 token，亮色取加深橙保证白底对比度）*/
+  --accent: #d9731d;
+  --accent-weak: rgba(217, 115, 29, 0.12);
+  --success: #16a34a;
+  --info: #2563eb;
 
   /* 消息角色色 */
   --color-message-user-bg: #0078d4;
@@ -273,11 +287,11 @@
   /* 按钮 */
   --button-bg: transparent;
   --button-hover: rgba(0, 0, 0, 0.05);
-  --button-primary: #0078d4;
+  --button-primary: var(--accent); /* 主动作按钮：官方橙（原 VSCode 蓝）*/
   --button-disabled: #cccccc;
   --error-color: #e81123;
   --color-button-text: #ffffff;
-  --color-button-accent-hover-bg: rgba(0, 120, 212, 0.15);
+  --color-button-accent-hover-bg: var(--accent-weak);
   --color-button-success-bg: rgba(16, 124, 16, 0.1);
   --color-button-success-border: rgba(16, 124, 16, 0.5);
   --color-button-success-hover-bg: rgba(16, 124, 16, 0.2);
@@ -286,7 +300,7 @@
   /* 输入框 */
   --input-bg: var(--bg-chat, #ffffff);
   --input-border: #d0d0d0;
-  --input-focus-border: #0078d4;
+  --input-focus-border: var(--accent); /* focus 描边对齐官方橙 */
   --input-placeholder: #999999;
 }
 

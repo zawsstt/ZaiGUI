@@ -101,6 +101,6 @@ describe('openExternalUrl 前端白名单', () => {
   })
 
   it('仓库地址常量仍为 openExternal 无参默认目标（回归锚点）', () => {
-    expect(GITHUB_REPO_URL).toBe('https://github.com/csuftt/zcode-jetbrains-plugin')
+    expect(GITHUB_REPO_URL).toBe('https://github.com/zawsstt/ZaiGUI')
   })
 })

@@ -39,7 +39,7 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 
 ## 功能一览
 
-**官方能力融合（0.4.0 新增）** — 插件市场面板（浏览 / 安装 / 更新 / 启停 ZCode CLI 插件）、hooks 管理与信任审核（7 事件分组、首次使用人工审核 fail-closed、运行过程可视化）、后台任务统一面板（后台 bash / 工作流 / 子代理 / 监控一族聚合，可统一取消）、off-peak 闲时队列宿主化、动态工作流 DWF（运行时间线与恢复、保存的工作流管理、创建 / 修订专门审批视图、运行中提问转人工）、权限应答增强（一次 / 本会话 / 本项目三档放行 + 拒绝理由）、高级设置页（20 项官方配置键白名单读写）、agents 设置官方语义对齐（双 scope / 保留名 / 项目级剥权 / 全字段 / 状态双向）；协议面与官方开源真源 105 个方法全量对拍，长会话断线重连自动补发不再丢事件
+**官方能力融合（1.0.0 新增）** — 插件市场面板（浏览 / 安装 / 更新 / 启停 ZCode CLI 插件）、hooks 管理与信任审核（7 事件分组、首次使用人工审核 fail-closed、运行过程可视化）、后台任务统一面板（后台 bash / 工作流 / 子代理 / 监控一族聚合，可统一取消）、off-peak 闲时队列宿主化、动态工作流 DWF（运行时间线与恢复、保存的工作流管理、创建 / 修订专门审批视图、运行中提问转人工）、权限应答增强（一次 / 本会话 / 本项目三档放行 + 拒绝理由）、高级设置页（20 项官方配置键白名单读写）、agents 设置官方语义对齐（双 scope / 保留名 / 项目级剥权 / 全字段 / 状态双向）；协议面与官方开源真源 105 个方法全量对拍，长会话断线重连自动补发不再丢事件
 
 **对话** — 流式输出（思考过程 / 正文 / 工具调用实时渲染）、Markdown / Mermaid / 代码高亮、思考耗时统计、消息排队（生成中回车自动排队，排队卡片可立即发送 / 删除 / 引导插队——不打断生成，AI 在回合中途收到指令调整方向，被引导消息带 ⚡ 徽标）、最后一轮用户消息可编辑重发（修改后自动回退该轮重新生成）、会话内定时发送（预设时间 + 提示词到点自动执行，支持指定模型 / 新会话执行，任务列表跨会话管理）、Ctrl+F 会话内搜索（大小写 / 整词 / 正则）、消息锚点导航（用户消息圆点定位 + hover 预览）
 
@@ -65,7 +65,7 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 
 ## 界面预览
 
-（以下均为 ZaiGUI 0.4.0 实拍界面，开发模式 + mock 演示数据，与 IDE 内渲染完全一致）
+（以下均为 ZaiGUI 1.0.0 实拍界面，开发模式 + mock 演示数据，与 IDE 内渲染完全一致）
 
 **对话与子代理**
 
@@ -75,12 +75,12 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 | **历史会话（搜索 / 重命名 / 批量删除）** | **欢迎页（待命态可预选模式与思考级别）** |
 | ![历史会话](docs/screenshots/zaigui-history.png) | ![欢迎页](docs/screenshots/zaigui-welcome.png) |
 
-**审批与后台任务（0.4.0 权限应答增强）**
+**审批与后台任务（1.0.0 权限应答增强）**
 
 | 计划审批（ExitPlanMode）：计划全文 + 批准 / 拒绝反馈 | 工具执行审批：仅本次 / 本会话记住 / 本项目记住 + 拒绝理由 |
 | :---: | :---: |
 | ![计划审批](docs/screenshots/zaigui-plan-approval.png) | ![工具执行审批](docs/screenshots/zaigui-permission.png) |
-| **后台任务统一面板：agent / bash / workflow / dynamic_workflow / monitor_mcp 聚合，可取消（0.4.0）** | |
+| **后台任务统一面板：agent / bash / workflow / dynamic_workflow / monitor_mcp 聚合，可取消（1.0.0）** | |
 | ![后台任务](docs/screenshots/zaigui-bgtasks.png) | |
 
 **输入增强**
@@ -89,16 +89,16 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 | :---: | :---: |
 | ![@ 文件补全](docs/screenshots/zaigui-input-at.png) | ![/ 技能补全](docs/screenshots/zaigui-input-slash.png) |
 
-**设置中心（0.4.0 新增五个页签：插件市场 / Hooks / 闲时任务 / 工作流 / 高级配置）**
+**设置中心（1.0.0 新增五个页签：插件市场 / Hooks / 闲时任务 / 工作流 / 高级配置）**
 
 | 基础设置（主题 / 字体 / 语言 / 环境） | 模型管理（内置渠道 + 第三方启停） |
 | :---: | :---: |
 | ![基础设置](docs/screenshots/zaigui-settings-basic.png) | ![模型管理](docs/screenshots/zaigui-settings-models.png) |
-| **插件市场：浏览 / 安装 / 更新 / 启停（0.4.0）** | **Hooks：7 事件可视 + 信任审核（0.4.0）** |
+| **插件市场：浏览 / 安装 / 更新 / 启停（1.0.0）** | **Hooks：7 事件可视 + 信任审核（1.0.0）** |
 | ![插件市场](docs/screenshots/zaigui-settings-market.png) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png) |
-| **高级配置：20 项官方 ConfigKey 白名单读写（0.4.0）** | **闲时任务 off-peak 队列（0.4.0）** |
+| **高级配置：20 项官方 ConfigKey 白名单读写（1.0.0）** | **闲时任务 off-peak 队列（1.0.0）** |
 | ![高级配置](docs/screenshots/zaigui-settings-advanced.png) | ![闲时任务](docs/screenshots/zaigui-settings-offpeak.png) |
-| **工作流：saved workflows 管理，script + mermaid（0.4.0）** | **子代理编辑器：官方语义全字段对齐（0.4.0）** |
+| **工作流：saved workflows 管理，script + mermaid（1.0.0）** | **子代理编辑器：官方语义全字段对齐（1.0.0）** |
 | ![工作流](docs/screenshots/zaigui-settings-workflows.png) | ![子代理](docs/screenshots/zaigui-settings-agents.png) |
 | **用量查询** | **记忆** |
 | ![用量查询](docs/screenshots/zaigui-settings-usage.png) | ![记忆](docs/screenshots/zaigui-settings-memory.png) |

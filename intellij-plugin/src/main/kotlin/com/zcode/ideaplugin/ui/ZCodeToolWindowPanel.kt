@@ -189,6 +189,15 @@ class ZCodeToolWindowPanel(
      */
     private val resumeDeduper = ResumeDeduper()
 
+    /**
+     * session/events 断线补发（Wave3-C）：legacy 流迟到订阅自愈——只记 legacy 空间的
+     * seq 水位（v4 订阅会话经 isConversationV4Subscribed 实时判别，帧合成序不污染），
+     * re-subscribe 成功后按水位补拉缺口推给 pushStreamEvent 同一出口。见类注释。
+     */
+    private val gapReplayer = StreamGapReplayer { sessionId ->
+        globalStreamListenerClient?.isConversationV4Subscribed(sessionId) == true
+    }
+
     private fun resumeSessionDeduped(
         client: com.zcode.ideaplugin.protocol.ZCodeProtocolClient,
         sessionId: String,
@@ -864,6 +873,38 @@ if (!window.__ZCODE_LOG_HOOK__) {
                         "listAgents" -> handleListAgents(msg)
                         "saveAgent" -> handleSaveAgent(msg)
                         "deleteAgent" -> handleDeleteAgent(msg)
+                        // V2（官方语义对齐，Wave1 子任务C）：ConfigKey 白名单读写 + agents 全字段扫描/写入/启停
+                        "zcodeConfigRead" -> com.zcode.ideaplugin.settings.ZCodeCliConfigStore.readResponse()
+                        "zcodeConfigWrite" -> com.zcode.ideaplugin.settings.ZCodeCliConfigStore.writeResponse(
+                            msg["updates"] as? JsonObject ?: errorResponse("缺少 updates"))
+                        "agentsScanV2" -> AgentScannerV2.scanResponse(project.basePath)
+                        "agentsWriteV2" -> AgentScannerV2.writeResponse(msg, project.basePath)
+                        "agentsSetEnabledV2" -> AgentScannerV2.setEnabledResponse(msg)
+                        // P1 能力扩张（Wave2 子任务C）：插件市场 / hooks 管理+信任审核 /
+                        // 后台任务面板 / off-peak 宿主化——逻辑全在独立新文件，此处只做 op 分发
+                        "pluginMarketList" -> ZCodePluginMarketBridge.listResponse(project, msg)
+                        "pluginMarketInstall" -> ZCodePluginMarketBridge.installResponse(project, msg)
+                        "pluginMarketUninstall" -> ZCodePluginMarketBridge.uninstallResponse(project, msg)
+                        "pluginMarketUpdate" -> ZCodePluginMarketBridge.updateResponse(project, msg)
+                        "pluginMarketSetEnabled" -> ZCodePluginMarketBridge.setEnabledResponse(project, msg)
+                        "pluginMarketConfigure" -> ZCodePluginMarketBridge.configureResponse(project, msg)
+                        "hooksConfigRead" -> com.zcode.ideaplugin.settings.HooksConfigStore.readResponse()
+                        "hooksConfigWrite" -> com.zcode.ideaplugin.settings.HooksConfigStore.writeResponse(msg)
+                        "hooksTrustGrant" -> ZCodeHookTrustBroker.handleTrustGrant(project, msg)
+                        "backgroundTasksSnapshot" -> BackgroundTaskRegistry.getInstance(project).snapshotResponse()
+                        "backgroundTaskCancel" -> BackgroundTaskRegistry.getInstance(project).cancelResponse(msg)
+                        "offPeakList" -> ZCodeOffPeakService.getInstance(project).listResponse()
+                        "offPeakCreate" -> ZCodeOffPeakService.getInstance(project).createResponse(msg)
+                        // P2 大件立项（Wave3 子任务C）：动态工作流 DWF——run 查询/saved 管理/
+                        // 恢复的 op 转发，逻辑全在 ZCodeDwfBridge（op 契约见其类注释）
+                        "dwfRunsQuery" -> ZCodeDwfBridge.runsQueryResponse(project, msg)
+                        "dwfRunEvents" -> ZCodeDwfBridge.runEventsResponse(project, msg)
+                        "dwfSavedList" -> ZCodeDwfBridge.savedListResponse(project, msg)
+                        "dwfSavedGet" -> ZCodeDwfBridge.savedGetResponse(project, msg)
+                        "dwfSavedRename" -> ZCodeDwfBridge.savedRenameResponse(project, msg)
+                        "dwfSavedDelete" -> ZCodeDwfBridge.savedDeleteResponse(project, msg)
+                        "dwfSavedMove" -> ZCodeDwfBridge.savedMoveResponse(project, msg)
+                        "dwfResume" -> ZCodeDwfBridge.resumeResponse(project, msg)
                         "listMcpServers" -> handleListMcpServers(msg)
                         "mcpServerTools" -> handleMcpServerTools(msg)
                         "getMcpLogs" -> handleGetMcpLogs(msg)
@@ -3343,7 +3384,19 @@ if (!window.__ZCODE_LOG_HOOK__) {
         val range = msg["range"]?.jsonPrimitive?.contentOrNull?.takeIf { it in setOf("7d", "30d", "all") } ?: "7d"
         return try {
             val client = project.zCodeService().getClient()
-            val data = client.usageStats(range)
+            // deprecated 平移（Wave3-C）：旧 usage/stats 官方已标废弃（host 消费清零），
+            // 优先走接替词 v4/usage/stats（返回 AppUsageSnapshot 与旧词同形，直接换调用点）；
+            // CLI 不支持 v4 面时回退旧词（-32601 method-not-found 类错误），其余错误照抛
+            val data = try {
+                client.usageStatsViaV4(range)
+            } catch (e: com.zcode.ideaplugin.protocol.ZCodeProtocolException) {
+                if (e.code == -32601 || e.message?.contains("method not found", ignoreCase = true) == true) {
+                    log.info("[appUsage] v4/usage/stats unavailable, falling back to deprecated usage/stats: ${e.message}")
+                    client.usageStats(range)
+                } else {
+                    throw e
+                }
+            }
             buildJsonObject {
                 put("op", "appUsage")
                 put("data", data)
@@ -4398,6 +4451,12 @@ if (!window.__ZCODE_LOG_HOOK__) {
             client.subscribe(sessionId, onEvent = null)
             subscribedSessions.add(sessionId)
             log.info("subscribe session $sessionId succeeded (events via global listener)${if (residentPoolWarning) " (resident pool warning)" else ""}")
+            // 断线补发（Wave3-C）：resume 后 re-subscribe 的迟到订阅自愈——订阅建立前
+            // watermark 之后的事件不可达，按本地水位 session/events 补拉缺口推给同一
+            // 出口；本地无水位（首开）或补拉失败均跳过（如实保守，见 StreamGapReplayer）
+            gapReplayer.replayGapAfterResubscribe(client, sessionId) { ev ->
+                pushStreamEvent(sessionId, ev)
+            }
         } catch (e: Exception) {
             // 驻留槽位满（缺陷BA）：预期内失败（占坑永久、16 上限），已由前端 hint 引导
             // 重启释放——降级 warn 不带堆栈，避免触发 IDE 红色错误弹窗惊扰用户
@@ -4600,6 +4659,11 @@ if (!window.__ZCODE_LOG_HOOK__) {
             }
             return
         }
+
+        // 断线补发水位（Wave3-C）：过门禁的实时事件回灌 seq 水位（v4/快照/state.updated/
+        // 遥测合成等非 legacy 序空间由 StreamGapReplayer.record 自行过滤），供
+        // re-subscribe 后 session/events 补拉判定缺口起点
+        gapReplayer.record(event)
 
         // 子会话事件诊断计数（v4 实时流排查）：首条 + 每 500 条 INFO 摘要——
         // idea.log 有计数递增而 UI 不动 = 断在前端归约；计数停滞 = 断在 Java/协议层
@@ -5041,7 +5105,11 @@ if (!window.__ZCODE_LOG_HOOK__) {
         // 答案结构：单问题 answer（string | string[]），多问题 answers（问题文本 → 值）
         val answer = msg["answer"]
         val answers = msg["answers"]?.jsonObject
-        return project.zCodeService().completeUserInput(requestId, action, answer, answers)
+        // 权限审批增强（Wave2-C）：scope=once|session|project、denyReason（拒绝反馈），
+        // 旧 webview 不带这两个字段——null 直通，行为与旧版一致
+        val scope = msg["scope"]?.jsonPrimitive?.contentOrNull
+        val denyReason = msg["denyReason"]?.jsonPrimitive?.contentOrNull
+        return project.zCodeService().completeUserInput(requestId, action, answer, answers, scope, denyReason)
     }
 
     /** 前端 init 拉取反向请求挂起状态（新开标签/页面重载错过广播的看门狗豁免兜底）*/

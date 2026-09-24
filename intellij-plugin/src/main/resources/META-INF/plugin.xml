@@ -1,22 +1,25 @@
 <!-- 插件列表图标：平台约定路径 META-INF/pluginIcon.svg（+ pluginIcon_dark.svg），
      <idea-plugin> 无 icon 属性，放 /icons/ 下不生效；ToolWindow 图标走 ZCodeIcons.ZcGui -->
 <idea-plugin>
-    <id>com.zcode.ideaplugin.zcode-assistant</id>
-    <name>ZC GUI (AI Chat for ZCode)</name>
-    <vendor email="csuftt@users.noreply.github.com" url="https://github.com/csuftt/zcode-jetbrains-plugin">ZC GUI</vendor>
+    <id>com.zaigui.ideaplugin</id>
+    <name>ZaiGUI</name>
+    <vendor email="tonyjae80@gamil.com">tonyjae</vendor>
 
     <description><![CDATA[
-        <h3>ZC GUI</h3>
-        <p><b>Manage ZCode sessions right inside the IDE</b> — list sessions, browse history, chat, and stream responses, powered by the ZCode Protocol (app-server) with an independently testable protocol client.</p>
+        <h3>ZaiGUI</h3>
+        <p><b>Bring the ZCode coding assistant into your JetBrains IDE</b> — sessions, streaming chat, models and task management in a single tool window, and the AI's browser-use tools drive the embedded browser directly.</p>
         <ul>
-            <li>Session list &amp; history browsing</li>
-            <li>Chat with streaming output</li>
+            <li>Session list &amp; history, multi-tab parallel sessions</li>
+            <li>Chat with streaming output, Markdown / Mermaid rendering</li>
             <li>Embedded JCEF browser (browser-use host)</li>
-            <li>Send file / selection to input from context menu</li>
+            <li>Plugin marketplace, hooks, background tasks, dynamic workflows (DWF)</li>
             <li>Model management with provider enable/disable</li>
         </ul>
-        <h3>ZC GUI（中文）</h3>
-        <p>在 IDEA 里管理 ZCode 会话：列表、查看历史、对话、流式输出，基于 ZCode Protocol（app-server）实现，协议客户端独立可测。</p>
+        <p>ZaiGUI is a personal enhanced edition based on <a href="https://github.com/csuftt/zcode-jetbrains-plugin">zcgui</a> (MIT), whose UI was in turn deeply inspired by <a href="https://github.com/zhukunpenglinyutong/jetbrains-cc-gui">CC GUI (jetbrains-cc-gui)</a> (MIT). Many thanks to both projects and their authors along the lineage CC GUI → zcgui → ZaiGUI.</p>
+        <p>Community third-party plugin, not affiliated with ZCode / Z.ai. Requires a locally installed and logged-in ZCode CLI.</p>
+        <h3>ZaiGUI（中文）</h3>
+        <p>把 ZCode 编码助手带进 JetBrains IDE：会话、对话、模型与任务管理都在一个工具窗口里完成，AI 的 browser-use 工具直接驱动插件内嵌浏览器干活。</p>
+        <p>ZaiGUI 是基于 zcgui（csuftt，MIT）的私人增强版，zcgui 的 UI 又深度参考了 CC GUI（jetbrains-cc-gui，MIT）——感谢谱系 CCGUI → zcgui 上的两个开源项目与作者。社区第三方插件，与 ZCode / Z.ai 官方无关，使用前需本机安装 ZCode CLI 并完成登录。</p>
     ]]></description>
 
     <!-- 兼容的 IDE 版本范围：2024.1+ 全支持（含 2026.x EAP/正式版） -->

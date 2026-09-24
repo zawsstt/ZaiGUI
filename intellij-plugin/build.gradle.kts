@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.zcode.ideaplugin"
-version = "0.3.7"
+version = "0.4.0"
 
 // 从仓库根 CHANGELOG.md 提取「最新一个版本块」（## 标题到下一个 ## 之前），
 // 输出中英双语并列的 HTML：中文段在前（主用户群），<h3>English</h3> 分隔后接英文段
@@ -142,9 +142,9 @@ tasks {
     }
 
     // 发行包命名：默认是「模块名-版本.zip」（intellij-plugin-0.1.0.zip），
-    // 改为 ZC-GUI-<版本>.zip，只改 zip 文件名，不影响包内结构与安装
+    // 改为 ZaiGUI-<版本>.zip，只改 zip 文件名，不影响包内结构与安装
     buildPlugin {
-        archiveFileName.set("ZC-GUI-${project.version}.zip")
+        archiveFileName.set("ZaiGUI-${project.version}.zip")
     }
 
     // webview 构建产物不入库（.gitignore），此处校验打包前制品在位：

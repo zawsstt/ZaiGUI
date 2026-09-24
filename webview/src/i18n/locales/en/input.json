@@ -12,7 +12,8 @@
     "model": "Model: ",
     "contextWindow": "Context window: ",
     "refresh": "Refresh",
-    "manage": "Manage models"
+    "manage": "Manage models",
+    "rateLimit": "Conversations per minute: {{n}}"
   },
   "mode": {
     "title": "Permission mode",

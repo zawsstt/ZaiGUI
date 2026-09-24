@@ -12,7 +12,8 @@
     "model": "模型：",
     "contextWindow": "上下文窗口：",
     "refresh": "刷新模型",
-    "manage": "管理模型"
+    "manage": "管理模型",
+    "rateLimit": "每分钟对话数: {{n}}"
   },
   "mode": {
     "title": "权限模式",

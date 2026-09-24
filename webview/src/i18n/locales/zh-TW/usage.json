@@ -7,11 +7,14 @@
     "hour": "小時"
   },
   "quota": {
-    "title": "額度",
-    "titleWithPlan": "額度（{{level}} 套餐）",
-    "lastRefresh": "上次重新整理 {{time}}",
-    "refresh": "重新整理額度",
-    "loading": "載入中…",
+    "title": "剩餘額度",
+    "titleWithPlan": "剩餘額度（{{level}} 套餐）",
+    "fiveHour": "5 小時剩餘",
+    "weekly": "每週剩餘",
+    "monthlyMcp": "工具呼叫",
+    "lastRefresh": "最近重新整理時間：{{time}}",
+    "refresh": "重新整理",
+    "loading": "正在統計中，可能需要一點時間",
     "empty": "暫無額度資料",
     "resetAt": "重置 {{time}}"
   },
@@ -50,20 +53,51 @@
     "thirdParty": "第三方"
   },
   "detail": "用量明細",
+  "activity": {
+    "title": "活躍度",
+    "totalTokens": "累計 Token 數",
+    "peakTokens": "峰值 Token 數",
+    "currentStreak": "當前連續天數",
+    "longestStreak": "最長連續天數",
+    "days": "{{value}} 天",
+    "peakDay": "峰值日期：{{date}}",
+    "duration": "累計使用時長",
+    "durationHm": "{{hours}} 小時 {{minutes}} 分鐘"
+  },
   "heat": {
     "title": "Token 活動",
     "daily": "每日",
     "weekly": "每週",
-    "less": "少",
-    "more": "多"
+    "cumulative": "累計",
+    "less": "較少",
+    "more": "較多",
+    "cell": "{{date}} · {{tokens}} tokens",
+    "weekCell": "{{date}} 當週 · {{tokens}} tokens",
+    "cumCell": "截至 {{date}} 當週累計 · {{tokens}} tokens"
+  },
+  "trends": {
+    "title": "用量趨勢",
+    "total": "消耗總量",
+    "tokenUnit": "tokens",
+    "timesUnit": "次",
+    "subject": {
+      "model": "模型",
+      "tool": "工具"
+    },
+    "stat": {
+      "totalTokens": "Token 消耗總量",
+      "dailyAvg": "日均 Token",
+      "activeDays": "活躍天數"
+    }
   },
   "delta": {
-    "vsPrev7d": "較前 7 天"
+    "vsPrev7d": "較前 7 天",
+    "vsPrevWindow": "較前 {{days}} 天"
   },
   "range": {
     "today": "當日",
-    "last7": "近 7 天",
-    "last30": "近 30 天"
+    "last7": "近 7 日",
+    "last30": "近 30 日"
   },
   "model": {
     "title": "模型用量",
@@ -79,7 +113,8 @@
     "colCount": "呼叫次數"
   },
   "chart": {
-    "empty": "暫無資料"
+    "empty": "當前區間暫無可展示的用量資料",
+    "total": "總計"
   },
   "context": {
     "titleUsage": "上下文用量",

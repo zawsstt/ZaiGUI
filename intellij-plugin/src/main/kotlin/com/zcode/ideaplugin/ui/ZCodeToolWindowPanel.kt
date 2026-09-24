@@ -3345,6 +3345,50 @@ if (!window.__ZCODE_LOG_HOOK__) {
         }
     }
 
+    /**
+     * 官方活跃度真值：GET {baseDomain}/api/monitor/credit-usage/activity
+     * ?type=1&startTime=<今天-365天 00:00:00>&endTime=<今天 23:59:59>。
+     *
+     * 端点规格提取自官方 bigmodelUsageQuotaProvider.ts：envelope {code,msg,success,
+     * data:{summary:{totalTokens,peakDailyTokens,peakDailyTokensDate,totalUsageDurationMs,
+     * currentStreakDays,longestStreakDays},series:[{date,totalTokens,modelCallCount,mcpCalls}]}}。
+     * baseDomain/Authorization 与 quota/limit 等三路 monitor HTTP 同源（[QuotaCredentials]）；
+     * type 个人=1（团队=3，本插件 quota 链无团队概念恒 1）。
+     * @return data 的 {summary,series}；任何失败仅 log 返回 null（调用方不阻塞主链路）。
+     */
+    private fun queryCreditUsageActivity(creds: QuotaCredentials): JsonObject? {
+        return try {
+            val today = java.time.LocalDate.now()
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+            val start = today.minusDays(365).atStartOfDay().format(fmt)
+            val end = today.atTime(23, 59, 59).format(fmt)
+            val url = buildString {
+                append(creds.baseDomain).append("/api/monitor/credit-usage/activity?type=1")
+                append("&startTime=").append(java.net.URLEncoder.encode(start, Charsets.UTF_8))
+                append("&endTime=").append(java.net.URLEncoder.encode(end, Charsets.UTF_8))
+            }
+            val client = monitorHttpClient()
+            val req = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI(url))
+                .timeout(java.time.Duration.ofSeconds(20))
+                .header("Authorization", creds.apiKey)
+                .header("Content-Type", "application/json")
+                .header("Accept-Language", "en-US,en")
+                .GET().build()
+            val resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+            if (resp.statusCode() != 200) {
+                log.info("[activity] credit-usage/activity HTTP ${resp.statusCode()}")
+                return null
+            }
+            val data = json.parseToJsonElement(resp.body()).jsonObject["data"]?.jsonObject
+            if (data == null) log.info("[activity] response missing data envelope")
+            data
+        } catch (e: Exception) {
+            log.info("[activity] credit-usage/activity failed: ${e.message}")
+            null
+        }
+    }
+
     /** op=getQuota — 查询额度（每5小时/每周/MCP 进度）*/
     private fun handleGetQuota(msg: JsonObject): JsonObject {
         val (creds, err) = loadQuotaCredentials()
@@ -3379,9 +3423,21 @@ if (!window.__ZCODE_LOG_HOOK__) {
      * 与 monitor 三路 HTTP 的区别：不依赖 config.json 的 apiKey，且覆盖第三方
      * 模型（monitor 的 model-usage 只统计 bigmodel 网关侧 GLM 系）。
      * range 仅支持 7d/30d/all（协议口径，无自定义区间），非法值回落 7d。
+     *
+     * 官方活跃度真值（credit-usage/activity，365 天 summary+series）随本响应附带：
+     * 使用统计页活跃度行/热力图由 webview 的 appUsage 消费（store 直通 msg.data），
+     * 故走 appUsage 响应而非 quota（quota 有轮询 TTL，附带会反复打 365 天重查询）。
+     * 与 app-server 统计并行走；失败/无凭证只 log 不附加字段 → 前端回退本地按日推导。
      */
     private fun handleGetAppUsage(msg: JsonObject): JsonObject {
         val range = msg["range"]?.jsonPrimitive?.contentOrNull?.takeIf { it in setOf("7d", "30d", "all") } ?: "7d"
+        // 官方 activity 并行预取（凭证复用 getQuota 链：loadQuotaCredentials + monitorHttpClient）；
+        // 内部全捕获，get() 只需兜超时。失败不阻塞 appUsage 主链路
+        val activityFuture = java.util.concurrent.CompletableFuture.supplyAsync {
+            runCatching {
+                loadQuotaCredentials().first?.let { creds -> queryCreditUsageActivity(creds) }
+            }.getOrNull()
+        }
         return try {
             val client = project.zCodeService().getClient()
             // deprecated 平移（Wave3-C）：旧 usage/stats 官方已标废弃（host 消费清零），
@@ -3397,9 +3453,23 @@ if (!window.__ZCODE_LOG_HOOK__) {
                     throw e
                 }
             }
+            val activity = try {
+                activityFuture.get(22, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (e: Exception) {
+                log.info("[activity] parallel credit-usage/activity unavailable: ${e.message}")
+                null
+            }
             buildJsonObject {
                 put("op", "appUsage")
-                put("data", data)
+                // activity 真值并入 data 顶层（AppUsageData 可选字段 activitySummary/activitySeries）
+                if (activity != null) {
+                    val merged = data.toMutableMap()
+                    activity["summary"]?.let { merged["activitySummary"] = it }
+                    activity["series"]?.let { merged["activitySeries"] = it }
+                    put("data", JsonObject(merged))
+                } else {
+                    put("data", data)
+                }
             }
         } catch (e: Exception) {
             usageErrorResponse("appUsage", "应用用量查询异常: ${e.message}")

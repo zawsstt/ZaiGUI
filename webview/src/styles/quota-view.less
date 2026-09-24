@@ -1,41 +1,8 @@
 /**
- * 额度视图样式（设置页面）
+ * 额度视图样式（官方 CodingPlanQuotaCards 卡内结构的 less 等价）
  */
 
 .quota-view {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px;
-  overflow-y: auto;
-
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 3px;
-  }
-
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-
-  &__title {
-    flex: 1;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-  }
-
   &__empty {
     text-align: center;
     color: var(--text-tertiary);
@@ -44,48 +11,79 @@
     line-height: 1.6;
   }
 
-  /* 官方横排额度卡容器：等宽多列（有几路额度渲染几张）*/
+  /* 官方横排额度卡容器：等宽多列（有几路额度渲染几张；官方 flex lg:flex-row） */
   &__cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 10px;
+
+    @media (max-width: 480px) {
+      grid-template-columns: 1fr;
+    }
   }
 }
 
-/* 额度卡（官方样式，docs/style-spec-official.md §3.2）：
-   标题 → 大数字百分比(22/700) → 小字重置时间 → 卡底 4px 圆角满宽进度条。
-   进度条颜色按卡序固定蓝/绿/橙（QuotaCards.tsx CARD_COLORS 内联注入）*/
+/*
+ * 额度卡（官方结构逐元素复刻）：标题行 → 基线行（大数字 + 右侧重置时间小字）
+ * → 底部进度条（轨道 + 彩色填充）。进度条颜色按卡序固定蓝/绿/橙（QuotaCards 内联注入）。
+ */
 .quota-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
-  padding: 12px 14px 12px;
+  padding: 14px 16px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: 8px;
+  border-radius: 10px;
+
+  /* 官方标题行（min-h-5 与操作行对齐；无重置操作仅标题） */
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 20px;
+  }
 
   &__title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
+    font-size: var(--fs-body);
+    color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 官方基线行：大数字剩余百分比 + 并排重置时间小字 */
+  &__baseline {
+    margin-top: 4px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
   }
 
   &__pct {
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 22px; // 官方 text-ui-xl semibold
+    font-weight: 600;
     line-height: 1.25;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 
   &__reset {
-    font-size: 11px;
+    font-size: var(--fs-body);
     color: var(--text-muted);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
+  /* 官方进度条：mt-3 h-2 圆角轨道 + 过渡填充（基准截图为细条 → 4px） */
   &__bar {
-    margin-top: 4px;
+    margin-top: 12px;
     height: 4px;
     background: var(--bg-tertiary);
     border-radius: 4px;
@@ -94,8 +92,9 @@
 
   &__bar-fill {
     height: 100%;
+    min-width: 2px;
     border-radius: 4px;
-    transition: width 0.3s ease;
+    transition: width 0.5s ease-out; // 官方 duration-500 ease-out
   }
 }
 
@@ -106,6 +105,10 @@
 }
 
 @keyframes quota-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }

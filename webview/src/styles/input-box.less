@@ -886,6 +886,16 @@
   gap: 8px;
 }
 
+/* 模型项文字列容器（官方截图两行结构）：名称行 + 可选次级描述行（描述缺数据时
+   只有名称行，容器自身无视觉差异）；min-width:0 保住名称/描述的单行省略链 */
+.selector-dropdown-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .selector-dropdown-item-name {
   font-size: 11px;
   color: var(--text-primary);
@@ -910,6 +920,17 @@
   font-size: 10px;
   color: var(--text-muted);
   flex-shrink: 0;
+}
+
+/* 模型项次级描述行（官方截图，如「每分钟对话数: 40」）：11px 次级小字、单行省略；
+   rpm 数据缺失时组件侧整行不渲染（不造假数据）*/
+.selector-dropdown-item-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 嵌套提特异性压 codicon 简写（同 selector-button-chevron 的坑）：单类 0,1,0 失效，

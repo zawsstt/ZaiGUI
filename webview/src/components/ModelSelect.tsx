@@ -30,6 +30,24 @@ import '../styles/input-box.less'
 const RING_COLOR_NO_DATA = '#6b6b68'
 
 /**
+ * 模型 meta 可能携带的每分钟对话数（官方截图模型项次级描述行「每分钟对话数: 40」）。
+ * 协议 ModelOption、config.json/provider_config.json、zcode-builtin.json 目录目前均未
+ * 下发该字段（2026-09-24 核查：官方 packages/ui ModelConfigSelect 渲染项亦无描述行，
+ * 无 rateLimit/rpm 字段名可映射）——故缺省时整行不渲染，不造假数据；后端将来下发
+ * rpm / rateLimitPerMinute 任一字段即自动点亮。
+ */
+interface ModelOptionWithRpm extends ModelOption {
+  rpm?: number
+  rateLimitPerMinute?: number
+}
+
+/** 取模型每分钟对话数（rpm / rateLimitPerMinute 先到先得，非正有限数视为无数据）*/
+function modelRpm(m: ModelOption): number | null {
+  const v = (m as ModelOptionWithRpm).rpm ?? (m as ModelOptionWithRpm).rateLimitPerMinute
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+}
+
+/**
  * 用量环颜色（官方语义，style-spec-official §1.3）：按剩余百分比三档取色。
  * quota.limits 可能多档（5 小时/每周/MCP），取最小剩余（最紧的一档）代表整体额度。
  */
@@ -146,28 +164,37 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
   // 是否有确定的模型（currentModel 或消息推断的 modelID）
   const hasModel = !!(currentModel || displayName)
 
-  /** 下拉模型项：激活项左侧 ✓ → 模型图标 → 名称 → meta 徽章（视觉/上下文，缺省不显）*/
-  const renderModelItem = (m: ModelOption, nested = false) => (
-    <div
-      key={`${m.providerId}/${m.modelId}`}
-      className={`selector-dropdown-item ${isCurrent(m) ? 'is-selected' : ''} ${nested ? 'selector-dropdown-item--nested' : ''}`}
-      onClick={() => handleSelect(m.modelId, m.providerId)}
-    >
-      {isCurrent(m) && (
-        <span className="codicon codicon-check selector-dropdown-item-check selector-dropdown-item-check--lead" />
-      )}
-      <ModelIcon modelId={m.modelId} providerId={m.providerId} size={16} />
-      <div className="selector-dropdown-item-main">
-        <span className="selector-dropdown-item-name">{m.modelName}</span>
-        {m.supportsImages && <VisionBadge />}
-        {typeof m.contextWindow === 'number' && m.contextWindow > 0 && (
-          <span className="selector-dropdown-item-ctx" title={t('models.contextTitle')}>
-            {fmtTokens(m.contextWindow)}
-          </span>
+  /** 下拉模型项（官方截图两行结构）：✓ → 模型图标 → 名称行（名称+徽章）→ 次级描述行
+   * （如「每分钟对话数: 40」，rpm 数据缺失时整行省略）*/
+  const renderModelItem = (m: ModelOption, nested = false) => {
+    const rpm = modelRpm(m)
+    return (
+      <div
+        key={`${m.providerId}/${m.modelId}`}
+        className={`selector-dropdown-item ${isCurrent(m) ? 'is-selected' : ''} ${nested ? 'selector-dropdown-item--nested' : ''}`}
+        onClick={() => handleSelect(m.modelId, m.providerId)}
+      >
+        {isCurrent(m) && (
+          <span className="codicon codicon-check selector-dropdown-item-check selector-dropdown-item-check--lead" />
         )}
+        <ModelIcon modelId={m.modelId} providerId={m.providerId} size={16} />
+        <div className="selector-dropdown-item-text">
+          <div className="selector-dropdown-item-main">
+            <span className="selector-dropdown-item-name">{m.modelName}</span>
+            {m.supportsImages && <VisionBadge />}
+            {typeof m.contextWindow === 'number' && m.contextWindow > 0 && (
+              <span className="selector-dropdown-item-ctx" title={t('models.contextTitle')}>
+                {fmtTokens(m.contextWindow)}
+              </span>
+            )}
+          </div>
+          {rpm !== null && (
+            <div className="selector-dropdown-item-desc">{t('input.model.rateLimit', { n: rpm })}</div>
+          )}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   // 悬停信息卡：选中模型的三行详情（供应商/模型名/上下文窗口）。JCEF 不渲染原生
   // title 提示，走 createPortal + fixed（ContextRing 同款方案）；仅在选中且能匹配到

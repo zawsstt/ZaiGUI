@@ -12,7 +12,8 @@
     "model": "モデル：",
     "contextWindow": "コンテキストウィンドウ：",
     "refresh": "更新",
-    "manage": "モデル管理"
+    "manage": "モデル管理",
+    "rateLimit": "毎分の会話数: {{n}}"
   },
   "mode": {
     "title": "権限モード",

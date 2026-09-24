@@ -1129,20 +1129,25 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
       }
     case 'getAppUsage': {
       // mock：应用用量（usage/stats 本地聚合；含第三方模型，验证徽章与曲线对齐）。
-      // 按日数据相对「今天」生成近 28 天（真实 AppUsageData 形态）：热力图有近半年窗口内
-      // 的真实分布，且近 7 天总量 > 前 7 天（整体上行）→ 统计卡红绿涨跌 ▲ 有内容可渲染
+      // 按日数据相对「今天」生成近 126 天（真实 AppUsageData 形态，官方热力图为
+      // 52 周窗口，长历史让热力图/累计档有真实分布）；整体缓增 + 周内波动 + 部分
+      // 休息日为 0，近 7 天总量 > 前 7 天 → 统计卡红绿涨跌 ▲ 有内容可渲染
       const noon = new Date()
       noon.setHours(12, 0, 0, 0)
       const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      // 下标 0 = 27 天前 … 27 = 今天；0 表示当天无使用（热力图档位对比 + 真实感）
-      const volume = [
-        340000, 0, 420000, 510000, 380000, 0, 460000,
-        520000, 440000, 0, 580000, 610000, 470000, 530000,
-        600000, 550000, 0, 680000, 720000, 640000, 590000,
-        0, 820000, 760000, 910000, 870000, 940000, 890000,
-      ]
+      const DAYS = 126
+      const volume: number[] = []
+      for (let i = 0; i < DAYS; i++) {
+        // i=0 为最早日：基线 12 万起每周抬升 ~8%，叠加正弦波动；周日（local dow 0）多为 0
+        const date = new Date(noon.getTime() - (DAYS - 1 - i) * 86400000)
+        const dow = date.getDay()
+        const base = 120000 * Math.pow(1.08, i / 7)
+        const wave = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.7))
+        const v = dow === 0 && i % 3 !== 0 ? 0 : Math.round(base * wave)
+        volume.push(v)
+      }
       const dailyModelUsage = volume.map((v, idx) => ({
-        date: iso(new Date(noon.getTime() - (27 - idx) * 86400000)),
+        date: iso(new Date(noon.getTime() - (DAYS - 1 - idx) * 86400000)),
         ...(v > 0
           ? {
               models: [
@@ -1159,6 +1164,37 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
       const dsTokens = totalTokens - glmTokens
       const dsOutput = Math.round(totalTokens * 0.02)
       const dsInput = dsTokens - dsOutput
+      // 官方活跃度真值形态（credit-usage/activity：summary 五字段 + 365 天 series，
+      // Kotlin 随 appUsage 响应附带，活跃度行/热力图优先消费）——由同一 volume 推导
+      // 保持口径一致；duration/streak 给与量级匹配的示例值（official-only 字段）
+      let peakV = 0
+      let peakDate = ''
+      let longestRun = 0
+      let run = 0
+      volume.forEach((v, idx) => {
+        if (v > peakV) {
+          peakV = v
+          peakDate = iso(new Date(noon.getTime() - (DAYS - 1 - idx) * 86400000))
+        }
+        run = v > 0 ? run + 1 : 0
+        if (run > longestRun) longestRun = run
+      })
+      let currentStreak = 0
+      for (let idx = DAYS - 1; idx >= 0 && volume[idx] > 0; idx--) currentStreak += 1
+      const activitySummary = {
+        totalTokens,
+        peakDailyTokens: peakV,
+        peakDailyTokensDate: peakDate,
+        totalUsageDurationMs: 46 * 3600000 + 20 * 60000,
+        currentStreakDays: currentStreak,
+        longestStreakDays: longestRun,
+      }
+      const activitySeries = volume.map((v, idx) => ({
+        date: iso(new Date(noon.getTime() - (DAYS - 1 - idx) * 86400000)),
+        totalTokens: v,
+        modelCallCount: Math.round(v / 4200),
+        mcpCalls: Math.round(v / 30000),
+      }))
       return {
         op: 'appUsage',
         data: {
@@ -1171,6 +1207,8 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
             cacheHitRate: 0.962, totalSessions: 18, totalTurns: 142,
             toolCallCount: 556, activeDays: volume.filter((v) => v > 0).length,
           },
+          activitySummary,
+          activitySeries,
           models: [
             { modelId: 'GLM-5.2', totalTokens: glmTokens, inputTokens: glmInput, outputTokens: glmOutput, requestCount: 98, share: 0.693 },
             { modelId: 'deepseek-v4-flash', totalTokens: dsTokens, inputTokens: dsInput, outputTokens: dsOutput, requestCount: 44, share: 0.307 },

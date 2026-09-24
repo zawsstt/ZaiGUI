@@ -8,11 +8,14 @@
     "hour": "h"
   },
   "quota": {
-    "title": "Quota",
-    "titleWithPlan": "Quota ({{level}} plan)",
-    "lastRefresh": "Last refreshed {{time}}",
-    "refresh": "Refresh quota",
-    "loading": "Loading…",
+    "title": "Quota Remaining",
+    "titleWithPlan": "Quota Remaining ({{level}} plan)",
+    "fiveHour": "5-hour remaining",
+    "weekly": "Weekly remaining",
+    "monthlyMcp": "Tool calls",
+    "lastRefresh": "Last refreshed: {{time}}",
+    "refresh": "Refresh",
+    "loading": "Collecting usage stats, this may take a moment",
     "empty": "No quota data",
     "resetAt": "Resets {{time}}"
   },
@@ -51,15 +54,46 @@
     "thirdParty": "3rd-party"
   },
   "detail": "Usage details",
+  "activity": {
+    "title": "Activity",
+    "totalTokens": "Total tokens",
+    "peakTokens": "Peak daily tokens",
+    "currentStreak": "Current streak",
+    "longestStreak": "Longest streak",
+    "days": "{{value}} days",
+    "peakDay": "Peak date: {{date}}",
+    "duration": "Total usage time",
+    "durationHm": "{{hours}}h {{minutes}}m"
+  },
   "heat": {
     "title": "Token Activity",
     "daily": "Daily",
     "weekly": "Weekly",
+    "cumulative": "Cumulative",
     "less": "Less",
-    "more": "More"
+    "more": "More",
+    "cell": "{{date}} · {{tokens}} tokens",
+    "weekCell": "Week of {{date}} · {{tokens}} tokens",
+    "cumCell": "Cumulative through {{date}} · {{tokens}} tokens"
+  },
+  "trends": {
+    "title": "Usage Trends",
+    "total": "Total",
+    "tokenUnit": "tokens",
+    "timesUnit": "calls",
+    "subject": {
+      "model": "Model",
+      "tool": "Tool"
+    },
+    "stat": {
+      "totalTokens": "Total token usage",
+      "dailyAvg": "Daily average tokens",
+      "activeDays": "Active days"
+    }
   },
   "delta": {
-    "vsPrev7d": "vs previous 7 days"
+    "vsPrev7d": "vs previous 7 days",
+    "vsPrevWindow": "vs previous {{days}} days"
   },
   "range": {
     "today": "Today",
@@ -80,7 +114,7 @@
     "colCount": "Call count"
   },
   "chart": {
-    "empty": "No data",
+    "empty": "No usage data to display for this range",
     "total": "Total"
   },
   "context": {

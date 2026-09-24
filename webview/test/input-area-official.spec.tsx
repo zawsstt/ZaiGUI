@@ -3,8 +3,9 @@
  * 1. 发送钮：submit-button 内 codicon-arrow-up（非纸飞机）；底栏顺序 左[模式] 右[模型][思考档][发送]
  * 2. 模型触发器用量环：store quota 剩余% 三档取色（>50 绿 / 20-50 橙 / <20 红），无数据灰
  * 3. 模型下拉结构：标题行「选择模型」+ 渠道徽章；当前渠道平铺（激活项左侧 ✓ + meta 徽章）；
- *    其它渠道子菜单行（hover/点击展开）；底部「管理模型」走现有路由回调
- * 4. 思考档触发器 ◉ SVG 见 model-info-tip.spec.tsx
+ *    其它渠道子菜单行（hover/点击展开）；底部「管理模型」带 settings-gear 图标、走现有路由回调
+ * 4. 模型项次级描述行（官方截图两行结构）：rpm 数据存在渲染「每分钟对话数: N」，缺失不渲染
+ * 5. 思考档触发器 ◉ SVG 见 model-info-tip.spec.tsx
  */
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -187,6 +188,53 @@ describe('模型下拉官方结构', () => {
     fireEvent.click(manage)
     expect(onManageModels).toHaveBeenCalledTimes(1)
     expect(container.querySelector('.selector-dropdown')).toBeNull()
+  })
+
+  it('「管理模型」行带 codicon-settings-gear 前缀图标（官方截图对齐）', () => {
+    const container = openDropdown(() => {}, () => {})
+    const manage = container.querySelector('.selector-dropdown-manage') as HTMLElement
+    expect(manage.querySelector('.codicon-settings-gear')).toBeTruthy()
+  })
+})
+
+describe('模型项次级描述行（每分钟对话数）', () => {
+  /** 带 rpm 的模型（协议 ModelOption 现无该字段，后端将来下发即渲染；宽松扩展模拟）*/
+  type ModelOptionWithRpm = ModelOption & { rpm?: number }
+  const withRpm: ModelOptionWithRpm[] = [
+    { ...MODELS[0], rpm: 40 },
+    MODELS[1],
+  ]
+
+  function openDropdown(models: ModelOption[]) {
+    useStore.setState({ models })
+    const { container } = render(
+      <ModelSelect currentModel={{ modelId: 'GLM-5.3', providerId: 'p1' }} onSelect={() => {}} />,
+    )
+    fireEvent.click(screen.getByRole('button'))
+    return container
+  }
+
+  it('rpm 数据存在 → 名称行下方渲染「每分钟对话数: N」', () => {
+    const container = openDropdown(withRpm)
+    const flat = container.querySelectorAll('.selector-dropdown > .selector-dropdown-item')
+    const desc0 = flat[0].querySelector('.selector-dropdown-item-desc') as HTMLElement
+    expect(desc0).toBeTruthy()
+    expect(desc0.textContent).toBe('每分钟对话数: 40')
+    // 名称行与描述行同列（两行结构，描述在名称行之后）
+    expect(flat[0].querySelector('.selector-dropdown-item-text')!.contains(desc0)).toBe(true)
+  })
+
+  it('rpm 数据缺失 → 整行不渲染（不造假）', () => {
+    const container = openDropdown(MODELS)
+    const flat = container.querySelectorAll('.selector-dropdown > .selector-dropdown-item')
+    expect(flat.length).toBeGreaterThan(0)
+    flat.forEach((item) => expect(item.querySelector('.selector-dropdown-item-desc')).toBeNull())
+  })
+
+  it('非正数 rpm 视为无数据', () => {
+    const container = openDropdown([{ ...MODELS[0], rpm: 0 }, { ...MODELS[1], rpm: -3 }])
+    const flat = container.querySelectorAll('.selector-dropdown > .selector-dropdown-item')
+    flat.forEach((item) => expect(item.querySelector('.selector-dropdown-item-desc')).toBeNull())
   })
 })
 

@@ -7,11 +7,14 @@
     "hour": "時間"
   },
   "quota": {
-    "title": "利用枠",
-    "titleWithPlan": "利用枠（{{level}} プラン）",
-    "lastRefresh": "最終更新 {{time}}",
-    "refresh": "利用枠を更新",
-    "loading": "読み込み中…",
+    "title": "利用枠残量",
+    "titleWithPlan": "利用枠残量（{{level}} プラン）",
+    "fiveHour": "5 時間残量",
+    "weekly": "週次残量",
+    "monthlyMcp": "ツール呼び出し",
+    "lastRefresh": "最終更新時刻：{{time}}",
+    "refresh": "更新",
+    "loading": "統計を収集中です。少々お待ちください",
     "empty": "利用枠データなし",
     "resetAt": "リセット {{time}}"
   },
@@ -50,20 +53,51 @@
     "thirdParty": "サードパーティ"
   },
   "detail": "利用明細",
+  "activity": {
+    "title": "アクティビティ",
+    "totalTokens": "累計 Token 数",
+    "peakTokens": "ピーク Token 数",
+    "currentStreak": "現在連続日数",
+    "longestStreak": "最長連続日数",
+    "days": "{{value}} 日",
+    "peakDay": "ピーク日：{{date}}",
+    "duration": "累計利用時間",
+    "durationHm": "{{hours}}時間{{minutes}}分"
+  },
   "heat": {
     "title": "Token アクティビティ",
     "daily": "日別",
     "weekly": "週別",
-    "less": "少",
-    "more": "多"
+    "cumulative": "累計",
+    "less": "少ない",
+    "more": "多い",
+    "cell": "{{date}} · {{tokens}} tokens",
+    "weekCell": "{{date}} の週 · {{tokens}} tokens",
+    "cumCell": "{{date}} の週までの累計 · {{tokens}} tokens"
+  },
+  "trends": {
+    "title": "利用トレンド",
+    "total": "合計消費量",
+    "tokenUnit": "tokens",
+    "timesUnit": "回",
+    "subject": {
+      "model": "モデル",
+      "tool": "ツール"
+    },
+    "stat": {
+      "totalTokens": "Token 消費量",
+      "dailyAvg": "1 日平均 Token",
+      "activeDays": "稼働日数"
+    }
   },
   "delta": {
-    "vsPrev7d": "前 7 日間比"
+    "vsPrev7d": "前 7 日間比",
+    "vsPrevWindow": "前 {{days}} 日間比"
   },
   "range": {
     "today": "当日",
-    "last7": "過去 7 日間",
-    "last30": "過去 30 日間"
+    "last7": "過去 7 日",
+    "last30": "過去 30 日"
   },
   "model": {
     "title": "モデル使用量",
@@ -79,7 +113,8 @@
     "colCount": "呼び出し回数"
   },
   "chart": {
-    "empty": "データなし"
+    "empty": "この期間に表示できる利用データがありません",
+    "total": "合計"
   },
   "context": {
     "titleUsage": "コンテキスト使用量",

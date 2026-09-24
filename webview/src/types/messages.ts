@@ -1937,4 +1937,28 @@ export interface AppUsageData {
   models?: AppModelUsage[]
   tools?: AppToolUsage[]
   dailyModelUsage?: { date?: string; models?: { modelId?: string; totalTokens?: number }[] }[]
+  /** 官方活跃度汇总真值（monitor credit-usage/activity 365 天 → data.summary；
+   * Kotlin 随 appUsage 响应附带，失败/无凭证时缺省 → 前端回退本地按日推导）*/
+  activitySummary?: ActivitySummary | null
+  /** 官方活跃度按日序列（credit-usage/activity → data.series；热力图优先消费）*/
+  activitySeries?: ActivitySeriesPoint[] | null
+}
+
+/** 官方活跃度汇总（credit-usage/activity → summary，官方 CodingPlanActivitySection 五项）*/
+export interface ActivitySummary {
+  totalTokens?: number
+  peakDailyTokens?: number
+  peakDailyTokensDate?: string
+  /** 累计使用时长（ms）——无按日口径可推导，仅官方值存在时展示该格 */
+  totalUsageDurationMs?: number
+  currentStreakDays?: number
+  longestStreakDays?: number
+}
+
+/** 官方活跃度按日点（credit-usage/activity → series）*/
+export interface ActivitySeriesPoint {
+  date?: string
+  totalTokens?: number
+  modelCallCount?: number
+  mcpCalls?: number
 }

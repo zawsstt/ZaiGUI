@@ -1,5 +1,12 @@
 /**
- * 用量查询面板样式（设置页「用量查询」条目）
+ * 使用统计页样式（官方 CodingPlanUsagePanel 布局的 less 手工等价，无 tailwind）
+ *
+ * 官方视觉基准（用户已确认截图）：
+ *   - 卡片：圆角 ~10px、bg-surface/70（--bg-secondary）、无阴影
+ *   - segmented：rounded-full 胶囊容器 + 选中项 elevated 底（官方 USAGE_STATS_TABS_*）
+ *   - 统计卡：大数字 + 下方小标签 + ▼红(#e5695e)/▲绿(--success) 徽章
+ *   - 热力图：蓝色系 5 档（--info 透明度递进）、4px 圆角方格、月份标签行
+ *   - 额度卡三色：蓝 #5b8def / 绿 #45b881 / 橙 #ec8b33（QuotaCards 内联注入）
  */
 
 .usage-view {
@@ -7,7 +14,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px; // 官方 space-y-5
   padding: 4px 4px 24px;
   overflow-y: auto;
 
@@ -19,7 +26,7 @@
     border-radius: 3px;
   }
 
-  /* 页头（规格§3.1）：标题 + 剩余额度胶囊 + 最近刷新时间/刷新 */
+  /* 页头：标题 + 剩余额度胶囊 + 最近刷新时间/刷新 */
   &__header {
     display: flex;
     align-items: center;
@@ -37,7 +44,7 @@
     flex: 1;
   }
 
-  /* 剩余额度胶囊：描边圆角 pill（通用件 §4：1px 描边 / 999 圆角 / 11px / 2px 8px）*/
+  /* 剩余额度胶囊：描边圆角 pill */
   &__quota-pill {
     display: inline-flex;
     align-items: center;
@@ -60,25 +67,28 @@
     color: var(--text-muted);
   }
 
-  /* 主 tab：segmented control（通用件 §4：容器 8px 圆角底 --bg-tertiary，
-     选中项 --bg-elevated + 主文字，未选中 --text-tertiary）*/
-  &__main-tabs {
+  /* 官方 segmented（rounded-full 胶囊）：容器 tertiary 底，选中项 elevated */
+  &__seg {
     display: inline-flex;
-    align-self: flex-start;
+    align-items: center;
     gap: 2px;
+    height: 28px; // 官方 h-7
     padding: 2px;
     background: var(--bg-tertiary);
-    border-radius: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
   }
 
-  &__main-tab {
+  &__seg-btn {
+    height: 24px; // 官方 h-6
+    padding: 0 10px; // 官方 px-2.5
     background: transparent;
     border: none;
-    border-radius: 6px;
-    padding: 4px 14px;
-    font-size: var(--fs-body);
+    border-radius: 999px;
+    font-size: var(--fs-hint);
     color: var(--text-tertiary);
     cursor: pointer;
+    white-space: nowrap;
     transition: all 0.15s;
 
     &:hover {
@@ -87,115 +97,14 @@
     &.active {
       background: var(--bg-elevated);
       color: var(--text-primary);
-      font-weight: 600;
+      font-weight: 500;
     }
-  }
-
-  &__stat-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 8px;
-  }
-
-  /* 统计卡（规格§3.5 官方样式）：大数字在上 + 涨跌徽章 + 下方小标签 */
-  &__stat {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 8px 10px;
-    border: 1px solid var(--border-primary);
-    border-radius: 6px;
-    background: var(--bg-secondary);
-  }
-
-  &__stat-label {
-    font-size: var(--fs-hint);
-    color: var(--text-tertiary);
-  }
-
-  &__stat-value {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* 红绿涨跌（规格§3.5）：▲ 绿 / ▼ 红 #e5695e */
-  &__delta {
-    font-size: var(--fs-hint);
-    font-weight: 600;
-
-    &.is-up {
-      color: var(--success);
-    }
-    &.is-down {
-      color: #e5695e;
-    }
-  }
-
-  /* Token 活动热力图（规格§3.4）：列=周、行=7 天，色阶 var(--info) 5 档 */
-  &__heat-grid {
-    display: grid;
-    grid-auto-flow: column;
-    gap: 3px;
-    width: max-content;
-  }
-
-  &__heat-cell {
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    background: var(--bg-tertiary);
-
-    &.l1 {
-      background: var(--info);
-      opacity: 0.25;
-    }
-    &.l2 {
-      background: var(--info);
-      opacity: 0.45;
-    }
-    &.l3 {
-      background: var(--info);
-      opacity: 0.7;
-    }
-    &.l4 {
-      background: var(--info);
-    }
-
-    &.is-swatch {
-      width: 10px;
-      height: 10px;
-    }
-  }
-
-  &__heat-legend {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--fs-hint);
-    color: var(--text-tertiary);
-  }
-
-  &__badge {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 0 5px;
-    font-size: var(--fs-hint);
-    line-height: 16px;
-    border-radius: 4px;
-    color: var(--text-tertiary);
-    border: 1px solid var(--border-primary);
-    vertical-align: 1px;
   }
 
   &__section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px; // 官方 space-y-4（约）
   }
 
   &__section-head {
@@ -205,11 +114,18 @@
   }
 
   &__section-title {
-    flex: 1;
     font-size: var(--fs-section-title);
-    font-weight: 600;
+    font-weight: 500; // 官方 font-medium
     color: var(--text-primary);
     margin: 0;
+  }
+
+  &__trends-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   &__refresh-time {
@@ -219,16 +135,7 @@
     flex-shrink: 0;
   }
 
-  // 套餐用量查询凭证提示（非订阅渠道与订阅渠道仅措辞不同、同为中性灰——
-  // monitor API 按 Key 所属账号返回套餐，非订阅渠道查到的数据自洽，
-  // 此前"数据可能不符"+警示色是误伤，2026-09-15 用户实测定案）
-  /* 查询凭证的脱敏 key（等宽字体，与渠道名同行） */
-  &__cred-key {
-    font-family: var(--font-mono, Consolas, monospace);
-    opacity: 0.85;
-    margin-left: 6px;
-  }
-
+  /* 查询凭证提示（monitor 数据口径标注） */
   &__cred-hint {
     font-size: var(--fs-hint);
     color: var(--text-muted);
@@ -256,100 +163,364 @@
     }
   }
 
-  &__divider {
-    font-size: var(--fs-section-title);
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin: 4px 0 0;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border-primary);
-  }
-
-  &__range-bar {
+  /* ============ 活跃度统计行（官方 flex 行 + 竖分隔线 + 居中格子） ============ */
+  &__activity-row {
     display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+
+    @media (min-width: 560px) {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+
+  &__activity-item {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: stretch;
+  }
+
+  &__activity-divider {
+    width: 1px;
+    height: 28px; // 官方 h-7
+    background: var(--border-primary);
+    align-self: center;
+    flex-shrink: 0;
+
+    @media (max-width: 559px) {
+      width: auto;
+      height: 1px;
+      margin: 0 16px;
+    }
+  }
+
+  &__activity-cell {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 16px;
+    text-align: center;
+  }
+
+  &__activity-value {
+    font-size: 15px; // 官方 text-ui-lg medium
+    font-weight: 500;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__activity-label {
+    margin-top: 4px;
+    display: flex;
+    min-width: 0;
     align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  /* 范围/热力图切换：与主 tab 同款 segmented control（通用件 §4）*/
-  &__range-tabs {
-    display: inline-flex;
-    gap: 2px;
-    padding: 2px;
-    background: var(--bg-tertiary);
-    border-radius: 8px;
-  }
-
-  &__range-tab {
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    padding: 3px 10px;
-    font-size: var(--fs-body);
+    justify-content: center;
+    gap: 4px;
+    font-size: var(--fs-hint);
     color: var(--text-tertiary);
-    cursor: pointer;
-    transition: all 0.15s;
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__info-icon {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    cursor: help;
+    flex-shrink: 0;
 
     &:hover {
       color: var(--text-primary);
     }
-    &.active {
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      font-weight: 600;
+  }
+
+  /* ============ Token 活动热力图（官方 rounded-xl 卡 + 52 周格网） ============ */
+  &__heat {
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    padding: 12px; // 官方 p-3
+  }
+
+  &__heat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  &__heat-title {
+    font-size: var(--fs-body);
+    font-weight: 500;
+    color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__heat-grid {
+    display: grid;
+    width: 100%;
+    column-gap: 2px; // 官方 gap-x-0.5
+  }
+
+  &__heat-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  /* 官方方格：aspect-square + rounded-[4px]；蓝色系 5 档（--info 透明度递进） */
+  &__heat-cell {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    min-width: 0;
+    border-radius: 3px;
+    background: var(--bg-tertiary);
+    transition: transform 0.1s;
+
+    &:hover {
+      transform: scale(1.1); // 官方 hover:scale-110
+    }
+
+    &.l1 {
+      background: var(--info);
+      opacity: 0.22;
+    }
+    &.l2 {
+      background: var(--info);
+      opacity: 0.45;
+    }
+    &.l3 {
+      background: var(--info);
+      opacity: 0.68;
+    }
+    &.l4 {
+      background: var(--info);
+      opacity: 1;
+    }
+
+    /* 图例小色块（非格网内，固定尺寸） */
+    &.is-swatch {
+      aspect-ratio: auto;
+      width: 10px;
+      height: 10px;
+      flex-shrink: 0;
+
+      &:hover {
+        transform: none;
+      }
     }
   }
 
-  &__range-dates {
-    display: inline-flex;
+  /* 月份标签行（与周列同格网 span 对齐） */
+  &__heat-months {
+    display: grid;
+    width: 100%;
+    column-gap: 2px;
+    margin-top: 10px;
+  }
+
+  &__heat-month {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-hint);
+    color: var(--text-tertiary);
+  }
+
+  &__heat-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: var(--fs-hint);
+    color: var(--text-tertiary);
+  }
+
+  /* ============ 用量趋势：3 张统计卡（官方 CodingPlanUsageDetailSummary） ============ */
+  &__stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)); // 官方 sm:grid-cols-3
+    gap: 10px;
+
+    @media (max-width: 480px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+  }
+
+  &__stat-value {
+    font-size: 16px; // 官方 text-ui-lg medium
+    font-weight: 500;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__stat-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-body);
+    color: var(--text-tertiary);
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* ▼红 / ▲绿（官方 trend<0 destructive，否则 success） */
+  &__delta {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+
+    &.is-up {
+      color: var(--success);
+    }
+    &.is-down {
+      color: #e5695e;
+    }
+  }
+
+  /* ============ 图表卡（官方 rounded-xl bg-surface/70 p-3） ============ */
+  &__chart-card {
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__chart-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* 官方图例行：消耗总量 + 复选 chip */
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
 
-  &__date-input {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-primary);
-    border-radius: 6px;
+  &__legend-total,
+  &__legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 4px 8px;
-    font-size: var(--fs-body);
-    color: var(--text-primary);
-    width: 130px;
-    color-scheme: light dark; /* 让原生日历控件适配主题 */
+    border-radius: 6px;
+    font-size: var(--fs-hint);
+    min-width: 0;
+  }
 
-    &:focus {
-      outline: none;
-      border-color: var(--accent-primary, #3574f0);
+  &__legend-chip {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--bg-tertiary);
     }
   }
 
-  &__date-sep {
-    color: var(--text-muted);
-    font-size: var(--fs-body);
-  }
-
-  &__chart-section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  &__chart-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-
-  &__chart-title {
-    font-size: var(--fs-section-title);
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  &__chart-summary {
-    font-size: var(--fs-body);
+  &__legend-total {
     color: var(--text-tertiary);
+  }
+
+  /* 官方复选块：size-4 圆角小方块，选中=系列色 + ✓ */
+  &__legend-check {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-primary);
+    border-radius: 4px;
+    color: transparent;
+
+    .codicon {
+      font-size: 11px;
+      color: #fff;
+    }
+
+    &.is-on {
+      color: #fff;
+    }
+  }
+
+  &__legend-name {
+    color: var(--text-tertiary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__legend-value {
+    color: var(--text-primary);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono, Consolas, monospace);
+  }
+
+  &__legend-unit {
+    color: var(--text-tertiary);
+    flex-shrink: 0;
+  }
+
+  /* 第三方模型徽章（非 GLM 家族） */
+  &__badge {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 0 5px;
+    font-size: var(--fs-hint);
+    line-height: 16px;
+    border-radius: 4px;
+    color: var(--text-tertiary);
+    border: 1px solid var(--border-primary);
+    vertical-align: 1px;
   }
 
   &__loading,
@@ -367,36 +538,6 @@
     background: var(--status-error-bg, rgba(244, 67, 54, 0.1));
     border-radius: 6px;
     line-height: 1.6;
-  }
-}
-
-/* 用量明细表 */
-.usage-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-body);
-
-  th {
-    text-align: left;
-    font-weight: 500;
-    color: var(--text-tertiary);
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--border-primary);
-  }
-
-  td {
-    padding: 5px 8px;
-    border-bottom: 1px solid var(--border-lighter, rgba(128, 128, 128, 0.15));
-    color: var(--text-secondary);
-  }
-
-  &__name {
-    color: var(--text-primary);
-  }
-
-  &__num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
   }
 }
 

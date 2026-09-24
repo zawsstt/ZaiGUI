@@ -7,11 +7,14 @@
     "hour": "시간"
   },
   "quota": {
-    "title": "할당량",
-    "titleWithPlan": "할당량({{level}} 플랜)",
-    "lastRefresh": "마지막 갱신 {{time}}",
-    "refresh": "할당량 새로 고침",
-    "loading": "불러오는 중…",
+    "title": "잔여 할당량",
+    "titleWithPlan": "잔여 할당량({{level}} 플랜)",
+    "fiveHour": "5시간 잔여",
+    "weekly": "주간 잔여",
+    "monthlyMcp": "도구 호출",
+    "lastRefresh": "마지막 갱신 시각: {{time}}",
+    "refresh": "새로 고침",
+    "loading": "사용 통계를 수집하는 중입니다. 잠시만 기다려 주세요",
     "empty": "할당량 데이터 없음",
     "resetAt": "리셋 {{time}}"
   },
@@ -50,15 +53,46 @@
     "thirdParty": "서드파티"
   },
   "detail": "사용량 상세",
+  "activity": {
+    "title": "활동",
+    "totalTokens": "누적 Token 수",
+    "peakTokens": "최고 Token 수",
+    "currentStreak": "현재 연속 일수",
+    "longestStreak": "최장 연속 일수",
+    "days": "{{value}}일",
+    "peakDay": "피크 날짜: {{date}}",
+    "duration": "총 사용 시간",
+    "durationHm": "{{hours}}시간 {{minutes}}분"
+  },
   "heat": {
     "title": "Token 활동",
     "daily": "일별",
     "weekly": "주별",
+    "cumulative": "누적",
     "less": "적음",
-    "more": "많음"
+    "more": "많음",
+    "cell": "{{date}} · {{tokens}} tokens",
+    "weekCell": "{{date}} 주 · {{tokens}} tokens",
+    "cumCell": "{{date}} 주까지 누적 · {{tokens}} tokens"
+  },
+  "trends": {
+    "title": "사용 추이",
+    "total": "총 사용량",
+    "tokenUnit": "tokens",
+    "timesUnit": "회",
+    "subject": {
+      "model": "모델",
+      "tool": "도구"
+    },
+    "stat": {
+      "totalTokens": "Token 사용량",
+      "dailyAvg": "일평균 Token",
+      "activeDays": "활동 일수"
+    }
   },
   "delta": {
-    "vsPrev7d": "이전 7일 대비"
+    "vsPrev7d": "이전 7일 대비",
+    "vsPrevWindow": "이전 {{days}}일 대비"
   },
   "range": {
     "today": "오늘",
@@ -79,7 +113,8 @@
     "colCount": "호출 횟수"
   },
   "chart": {
-    "empty": "데이터 없음"
+    "empty": "이 기간에 표시할 사용량 데이터가 없습니다",
+    "total": "합계"
   },
   "context": {
     "titleUsage": "컨텍스트 사용량",

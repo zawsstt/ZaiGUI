@@ -27,6 +27,8 @@ interface Props {
   xLabels: string[]
   granularity?: string
   height?: number
+  /** 外部已渲染官方图例（复选 chip 行）时关闭内置图例，避免重复 */
+  showLegend?: boolean
 }
 
 const PAD_L = 44
@@ -37,7 +39,7 @@ const PAD_B = 22
 /** 调色板长度（与 variables.less 的 --chart-line-1..6 对齐）*/
 const PALETTE = 6
 
-export function LineChart({ series, xLabels, granularity, height = 110 }: Props) {
+export function LineChart({ series, xLabels, granularity, height = 110, showLegend = true }: Props) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -184,8 +186,8 @@ export function LineChart({ series, xLabels, granularity, height = 110 }: Props)
         )}
       </svg>
 
-      {/* 图例：色点 + 系列名 */}
-      {series.length > 0 && (
+      {/* 图例：色点 + 系列名（外部传入官方复选图例时关闭） */}
+      {showLegend && series.length > 0 && (
         <div className="lc-legend">
           {series.map((s, si) => (
             <span key={si} className="lc-legend__item" title={s.name}>

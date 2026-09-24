@@ -12,7 +12,8 @@
     "model": "모델: ",
     "contextWindow": "컨텍스트 창: ",
     "refresh": "새로 고침",
-    "manage": "모델 관리"
+    "manage": "모델 관리",
+    "rateLimit": "분당 대화 수: {{n}}"
   },
   "mode": {
     "title": "권한 모드",

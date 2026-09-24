@@ -6,12 +6,13 @@
   "send": "Send (Enter)",
   "stop": "Stop generating",
   "model": {
+    "title": "Select Model",
     "selectModel": "Select a model",
     "provider": "Provider: ",
     "model": "Model: ",
     "contextWindow": "Context window: ",
     "refresh": "Refresh",
-    "manage": "Manage"
+    "manage": "Manage models"
   },
   "mode": {
     "title": "Permission mode",

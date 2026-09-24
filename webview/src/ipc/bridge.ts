@@ -1111,7 +1111,9 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
       // mock：27.9% 上下文使用率（与真实场景接近）
       return { op: 'usage', sessionId: req.sessionId, used: 278937, size: 1000000, hitRate: 0.988 }
     case 'getQuota':
-      // mock：额度数据（5小时 86% / 每周 64%）；provider* 模拟订阅渠道凭证提示
+      // mock：额度数据（quota 三路，形态与真实 quota/limit 一致——type: TOKENS_LIMIT|TIME_LIMIT，
+      // unit: 3=每5小时 / 6=每周 / 5=MCP每月）：5 小时 86% / 每周 64% / MCP 每月 32%，
+      // 让官方三卡（蓝/绿/橙）都有内容可渲染；provider* 模拟订阅渠道凭证提示
       return {
         op: 'quota',
         providerId: 'builtin:bigmodel-coding-plan',
@@ -1121,11 +1123,42 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
           limits: [
             { type: 'TOKENS_LIMIT', unit: 3, percentage: 86, currentValue: 430000, usage: 500000, nextResetTime: Date.now() + 3 * 3600 * 1000 },
             { type: 'TOKENS_LIMIT', unit: 6, percentage: 64, currentValue: 1280000, usage: 2000000, nextResetTime: Date.now() + 5 * 24 * 3600 * 1000 },
+            { type: 'TIME_LIMIT', unit: 5, percentage: 32, currentValue: 16, usage: 50, nextResetTime: Date.now() + 12 * 24 * 3600 * 1000 },
           ],
         },
       }
     case 'getAppUsage': {
-      // mock：应用用量（usage/stats 本地聚合；含第三方模型，验证徽章与曲线对齐）
+      // mock：应用用量（usage/stats 本地聚合；含第三方模型，验证徽章与曲线对齐）。
+      // 按日数据相对「今天」生成近 28 天（真实 AppUsageData 形态）：热力图有近半年窗口内
+      // 的真实分布，且近 7 天总量 > 前 7 天（整体上行）→ 统计卡红绿涨跌 ▲ 有内容可渲染
+      const noon = new Date()
+      noon.setHours(12, 0, 0, 0)
+      const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      // 下标 0 = 27 天前 … 27 = 今天；0 表示当天无使用（热力图档位对比 + 真实感）
+      const volume = [
+        340000, 0, 420000, 510000, 380000, 0, 460000,
+        520000, 440000, 0, 580000, 610000, 470000, 530000,
+        600000, 550000, 0, 680000, 720000, 640000, 590000,
+        0, 820000, 760000, 910000, 870000, 940000, 890000,
+      ]
+      const dailyModelUsage = volume.map((v, idx) => ({
+        date: iso(new Date(noon.getTime() - (27 - idx) * 86400000)),
+        ...(v > 0
+          ? {
+              models: [
+                { modelId: 'GLM-5.2', totalTokens: Math.round(v * 0.7) },
+                { modelId: 'deepseek-v4-flash', totalTokens: v - Math.round(v * 0.7) },
+              ],
+            }
+          : { models: [] }),
+      }))
+      const totalTokens = volume.reduce((n, v) => n + v, 0)
+      const glmTokens = Math.round(totalTokens * 0.693)
+      const glmOutput = Math.round(totalTokens * 0.05)
+      const glmInput = glmTokens - glmOutput
+      const dsTokens = totalTokens - glmTokens
+      const dsOutput = Math.round(totalTokens * 0.02)
+      const dsInput = dsTokens - dsOutput
       return {
         op: 'appUsage',
         data: {
@@ -1133,25 +1166,21 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
           source: 'agent-db',
           generatedAt: Date.now(),
           summary: {
-            totalTokens: 2856000, inputTokens: 2712000, outputTokens: 144000,
+            totalTokens,
+            inputTokens: glmInput + dsInput, outputTokens: glmOutput + dsOutput,
             cacheHitRate: 0.962, totalSessions: 18, totalTurns: 142,
-            toolCallCount: 556, activeDays: 7,
+            toolCallCount: 556, activeDays: volume.filter((v) => v > 0).length,
           },
           models: [
-            { modelId: 'GLM-5.2', totalTokens: 1980000, inputTokens: 1880000, outputTokens: 100000, requestCount: 96, share: 0.693 },
-            { modelId: 'deepseek-v4-flash', totalTokens: 876000, inputTokens: 832000, outputTokens: 44000, requestCount: 46, share: 0.307 },
+            { modelId: 'GLM-5.2', totalTokens: glmTokens, inputTokens: glmInput, outputTokens: glmOutput, requestCount: 98, share: 0.693 },
+            { modelId: 'deepseek-v4-flash', totalTokens: dsTokens, inputTokens: dsInput, outputTokens: dsOutput, requestCount: 44, share: 0.307 },
           ],
           tools: [
             { toolName: 'Bash', callCount: 148, errorCount: 3, errorRate: 0.02 },
             { toolName: 'Read', callCount: 312, errorCount: 0, errorRate: 0 },
             { toolName: 'Edit', callCount: 96, errorCount: 2, errorRate: 0.021 },
           ],
-          dailyModelUsage: [
-            { date: '2026-08-21', models: [{ modelId: 'GLM-5.2', totalTokens: 420000 }, { modelId: 'deepseek-v4-flash', totalTokens: 130000 }] },
-            { date: '2026-08-22', models: [{ modelId: 'GLM-5.2', totalTokens: 510000 }] },
-            { date: '2026-08-23', models: [{ modelId: 'GLM-5.2', totalTokens: 380000 }, { modelId: 'deepseek-v4-flash', totalTokens: 260000 }] },
-            { date: '2026-08-24', models: [{ modelId: 'GLM-5.2', totalTokens: 670000 }, { modelId: 'deepseek-v4-flash', totalTokens: 486000 }] },
-          ],
+          dailyModelUsage,
         },
       }
     }

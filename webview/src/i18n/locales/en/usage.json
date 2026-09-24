@@ -1,4 +1,12 @@
 {
+  "header": {
+    "title": "Usage Statistics",
+    "resetCredits_one": "{{count}} reset credit",
+    "resetCredits_other": "{{count}} reset credits",
+    "resetIn": "{{time}} left",
+    "day": "d ",
+    "hour": "h"
+  },
   "quota": {
     "title": "Quota",
     "titleWithPlan": "Quota ({{level}} plan)",
@@ -43,6 +51,16 @@
     "thirdParty": "3rd-party"
   },
   "detail": "Usage details",
+  "heat": {
+    "title": "Token Activity",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "less": "Less",
+    "more": "More"
+  },
+  "delta": {
+    "vsPrev7d": "vs previous 7 days"
+  },
   "range": {
     "today": "Today",
     "last7": "Last 7 days",

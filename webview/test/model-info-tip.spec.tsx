@@ -73,7 +73,7 @@ describe('模型按钮悬停信息卡', () => {
 describe('思考级别选择器', () => {
   afterEach(cleanup)
 
-  it('按钮图标带 thought-level-icon 尺寸类', () => {
+  beforeEach(() => {
     useStore.setState({
       thoughtLevel: {
         enabled: true,
@@ -88,9 +88,23 @@ describe('思考级别选择器', () => {
       models: [] as never,
       messages: [] as never,
     })
+  })
+
+  it('触发器用内联 ◉ SVG（thought-level-trigger-icon），不再挂分级 codicon', () => {
     render(<ThoughtLevelSelect />)
-    const icon = document.querySelector('.selector-button .thought-level-icon')
+    const icon = document.querySelector('.selector-button svg.thought-level-trigger-icon')
     expect(icon).toBeTruthy()
-    expect(icon!.className).toContain('codicon-rocket')
+    // 双圆造型：外环 + 内点（currentColor）
+    expect(icon!.querySelectorAll('circle').length).toBe(2)
+    // 触发器不再使用分级图标（火箭等只在下拉项里）
+    expect(document.querySelector('.selector-button .thought-level-icon')).toBeNull()
+  })
+
+  it('下拉列表项保留分级图标（max=rocket）', () => {
+    render(<ThoughtLevelSelect />)
+    fireEvent.click(screen.getByRole('button'))
+    const items = document.querySelectorAll('.selector-dropdown-item .thought-level-icon')
+    expect(items.length).toBe(3)
+    expect(items[2].className).toContain('codicon-rocket')
   })
 })

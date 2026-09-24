@@ -4,6 +4,8 @@
  * - 数据源：session/read → settings.thoughtLevel.available（服务端权威，因模型而异：
  *   GLM-5.2/deepseek=off/high/max，GLM-4.x/qwen=enabled/off，kimi=low/high/max）
  * - 按钮显示当前级别中文；current 未设置时显示 defaultLevel（后缀「默认」）
+ * - 触发器前缀恒为 ◉ 内联 SVG（官方客户端对齐，style-spec-official §1.2）；
+ *   分级图标（灯泡/火箭等）只用于下拉列表项
  * - 模型不支持思考（enabled=false）或无级别数据时隐藏；无会话（待命态）也显示——
  *   级别集来自按模型缓存（hydrateThoughtLevelStandby 恢复），预选后建会话先于首条消息下发
  * - 外部点击 / Escape 关闭；当前选中项高亮
@@ -40,6 +42,20 @@ const LEVEL_ICONS: Record<string, string> = {
   enabled: 'codicon-lightbulb',
 }
 const levelIcon = (v: string) => LEVEL_ICONS[v] ?? 'codicon-lightbulb'
+
+/**
+ * 触发器前缀图标 ◉（官方客户端对齐，style-spec-official §1.2）：外环 r=6 stroke 1.5 +
+ * 内点 r=2.5 fill，颜色 currentColor。所有档位恒用此图标；分级图标（灯泡/火箭等）
+ * 只出现在下拉列表项里。
+ */
+function ThoughtTriggerIcon() {
+  return (
+    <svg className="thought-level-trigger-icon" width={13} height={13} viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+    </svg>
+  )
+}
 
 function levelLabel(value: string, t: TFunction): string {
   const key = LEVEL_LABEL_KEYS[value]
@@ -86,7 +102,7 @@ export function ThoughtLevelSelect() {
         onClick={() => setOpen((v) => !v)}
         title={isDefault ? t('input.thought.titleWithDefault', { level: displayText }) : t('input.thought.title')}
       >
-        <span className={`codicon ${current ? levelIcon(current) : 'codicon-lightbulb'} thought-level-icon`} />
+        <ThoughtTriggerIcon />
         <span className="selector-button-text selector-button-text--cjk">{displayText}</span>
         <span className="codicon codicon-chevron-down selector-button-chevron" />
       </button>

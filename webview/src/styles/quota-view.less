@@ -44,64 +44,58 @@
     line-height: 1.6;
   }
 
+  /* 官方横排额度卡容器：等宽多列（有几路额度渲染几张）*/
   &__cards {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 10px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-primary);
-    border-radius: 8px;
-    padding: 10px 14px;
   }
 }
 
-/* 额度紧凑行：标题 → 进度条 → 百分比 → 重置时间（单容器内多行，压缩高度）*/
+/* 额度卡（官方样式，docs/style-spec-official.md §3.2）：
+   标题 → 大数字百分比(22/700) → 小字重置时间 → 卡底 4px 圆角满宽进度条。
+   进度条颜色按卡序固定蓝/绿/橙（QuotaCards.tsx CARD_COLORS 内联注入）*/
 .quota-card {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+  padding: 12px 14px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
 
   &__title {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
-    flex-shrink: 0;
-    min-width: 100px; // 中文最长标题 8 字，让三条进度条左缘对齐
-  }
-
-  &__bar {
-    flex: 1;
-    min-width: 60px;
-    height: 6px;
-    background: var(--bg-tertiary);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-
-  &__bar-fill {
-    height: 100%;
-    border-radius: 3px;
-    background: linear-gradient(90deg, #ff7c1e, #ff3b41);
-    transition: width 0.3s ease;
+    color: var(--text-secondary);
   }
 
   &__pct {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
-    width: 36px;
-    text-align: right;
-    flex-shrink: 0;
   }
 
   &__reset {
     font-size: 11px;
     color: var(--text-muted);
-    flex-shrink: 0;
-    min-width: 92px; // 「重置 MM-dd HH:mm」宽度，各行右缘对齐
-    text-align: right;
+  }
+
+  &__bar {
+    margin-top: 4px;
+    height: 4px;
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  &__bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
   }
 }
 

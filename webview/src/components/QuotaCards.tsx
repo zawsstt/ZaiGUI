@@ -1,11 +1,12 @@
 /**
- * 额度卡片列表（从原 QuotaView 抽出，UsageView 和未来其他视图复用）
+ * 额度卡片列表（官方横排卡样式，docs/style-spec-official.md §3.2；UsageView 专用）
  *
- * 单容器紧凑行布局（原三张竖排大卡过高，压缩为每条额度一行）：
- *   标题 → 进度条 → 百分比 → 重置时间
+ * 横向等宽多列（quota 三路：unit 3=每 5 小时 / 6=每周 / 5=MCP 每月，有几路渲染几张卡）：
+ *   标题 → 大数字百分比（22px/700）→ 小字重置时间 → 卡底 4px 圆角满宽进度条
  *
+ * 进度条颜色语义固定按卡序（官方即此三色）：蓝 #5b8def / 绿 #45b881 / 橙 #ec8b33。
  * 注：额度 API（quota/limit）对 5 小时/每周等档位只返回 percentage，
- * 没有 currentValue/usage（具体 token 数），故只展示百分比 + 重置时间，
+ * 没有 currentValue/usage 的可靠总量口径，故只展示百分比 + 重置时间，
  * 不展示「已用/总量」。与「工具用量」不同——后者有调用次数。
  */
 
@@ -17,6 +18,9 @@ import '../styles/quota-view.less'
 interface Props {
   limits: QuotaLimit[]
 }
+
+/** 官方三色，按卡序固定（超出 3 张循环取色，现网最多 3 路） */
+const CARD_COLORS = ['#5b8def', '#45b881', '#ec8b33']
 
 export function QuotaCards({ limits }: Props) {
   const { t } = useTranslation()
@@ -30,13 +34,16 @@ export function QuotaCards({ limits }: Props) {
         return (
           <div key={i} className="quota-card">
             <span className="quota-card__title">{limitTitle(limit)}</span>
-            <div className="quota-card__bar">
-              <div className="quota-card__bar-fill" style={{ width: `${pct}%` }} />
-            </div>
             <span className="quota-card__pct">{pct.toFixed(0)}%</span>
             {limit.nextResetTime ? (
               <span className="quota-card__reset">{t('usage.quota.resetAt', { time: fmtResetTime(limit.nextResetTime) })}</span>
             ) : null}
+            <div className="quota-card__bar">
+              <div
+                className="quota-card__bar-fill"
+                style={{ width: `${pct}%`, background: CARD_COLORS[i % CARD_COLORS.length] }}
+              />
+            </div>
           </div>
         )
       })}

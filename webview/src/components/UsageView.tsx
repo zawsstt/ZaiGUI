@@ -1,12 +1,21 @@
 /**
- * 用量查询面板（设置页「用量查询」条目）
+ * 用量查询面板（设置页「用量查询」条目）——元素级对齐官方客户端（docs/style-spec-official.md §3）
  *
- * 主 tab 两页：
- *   - 应用用量（默认，在前）：usage/stats（app-server 本地会话聚合）——覆盖全部
- *     模型含第三方直连（DeepSeek/Qwen 等），不依赖 config.json 的 apiKey
+ * 页头：标题「使用统计」+ 剩余额度胶囊（🛡 N 次重置额度 · 剩余 X天X小时，字段取自
+ *   现有 quota.limits[].nextResetTime：N=带重置时间的额度路数，时限=最近一次重置倒计时）
+ *   + 最近刷新时间/刷新按钮（原额度区工具条上移到页头，现有功能保留）。
+ * 主 tab 两页（segmented 切换样式）：
+ *   - 应用用量（默认，在前）：usage/stats（app-server 本地会话聚合）——统计卡官方化
+ *     （大数字+标签+红绿涨跌）→ Token 活动热力图（dailyModelUsage 按日真值）→
+ *     每日模型曲线 → 模型/工具明细表；覆盖全部模型含第三方直连（DeepSeek/Qwen 等）
  *   - GLM 套餐用量：monitor 三路 HTTP（quota/limit + model-usage + tool-usage），
- *     完整移植 glm-plan-usage-idea 的 GlmUsagePanel 布局：
- *     额度卡片 → 「用量明细」分隔 → 时间范围工具条 → 模型用量(曲线+表) → 工具用量(曲线+表)
+ *     官方横排额度三卡（见 QuotaCards）→ 模型用量(曲线+表) → 工具用量(曲线+表)
+ *
+ * 数据语义（诚实渲染，不造假）：
+ *   - 活跃度统计行（累计Token/峰值/累计时长/当前连续/最长连续）【规格§3.3】：
+ *     appUsage.summary 仅有 totalTokens（已并入统计卡），峰值 Token/累计时长/
+ *     当前连续/最长连续在协议（AppUsageSummary）中无字段 → 整行跳过。
+ *   - 热力图仅由 dailyModelUsage 真实按日数据驱动，无按日数据不渲染【规格§3.4】。
  *
  * 数据：
  *   - 应用用量：getAppUsage（range: 7d/30d/all，协议口径无自定义区间）
@@ -18,8 +27,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '@/store/useStore'
-import type { AppUsageRange, UsageRange } from '@/types/messages'
-import { fmtBig, fmtTime } from '@/utils/format'
+import type { AppUsageData, AppUsageRange, UsageRange } from '@/types/messages'
+import { fmtBig, fmtTime, fmtResetTime } from '@/utils/format'
 import { QuotaCards } from './QuotaCards'
 import { LineChart } from './LineChart'
 import type { ChartSeries } from './LineChart'
@@ -28,6 +37,9 @@ import '../styles/usage-view.less'
 /** 条件 className 拼接 */
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
+/** 一天的毫秒数（倒计时/热力图窗口共用） */
+const DAY_MS = 86400000
+
 /** 本地日期 yyyy-MM-dd */
 function localISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -35,6 +47,39 @@ function localISO(d: Date): string {
 
 /** GLM 家族模型（曲线/表里给第三方模型加徽章用）*/
 const isGlmModel = (modelId?: string) => !!modelId && modelId.toLowerCase().includes('glm')
+
+/**
+ * 近 7 天 vs 前 7 天的 token 涨跌比例（由 dailyModelUsage 按日真值推导；规格§3.5 红绿涨跌）。
+ * 协议只有 token 有日粒度数据（无逐日请求/会话数）→ 涨跌徽章只出现在 Token 统计卡；
+ * 前 7 天无数据或为 0 时不给徽章（避免除零与无意义的 ∞%）。
+ */
+function tokenDelta7d(daily: AppUsageData['dailyModelUsage']): number | null {
+  if (!daily || daily.length === 0) return null
+  const totals = new Map<string, number>()
+  for (const d of daily) {
+    if (!d.date) continue
+    totals.set(d.date, (totals.get(d.date) ?? 0) + (d.models ?? []).reduce((n, m) => n + (m.totalTokens ?? 0), 0))
+  }
+  if (totals.size === 0) return null
+  const noon = new Date()
+  noon.setHours(12, 0, 0, 0) // 正午锚点，避免 DST 造成的日期漂移
+  const win = (from: number, to: number) => {
+    let sum = 0
+    let seen = false
+    for (let off = from; off <= to; off++) {
+      const v = totals.get(localISO(new Date(noon.getTime() - off * DAY_MS)))
+      if (v != null) {
+        sum += v
+        seen = true
+      }
+    }
+    return seen ? sum : null
+  }
+  const cur = win(0, 6)
+  const prev = win(7, 13)
+  if (cur == null || prev == null || prev <= 0) return null
+  return (cur - prev) / prev
+}
 
 /** 用量明细表（模型/工具汇总）*/
 function UsageTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
@@ -63,6 +108,133 @@ function UsageTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] 
   )
 }
 
+/**
+ * 剩余额度胶囊（规格§3.1）：`🛡 N 次重置额度 · 剩余 X天X小时`，描边圆角胶囊。
+ * 字段取自现有 quota：N = quota.limits 中带 nextResetTime 的路数（各额度窗口的重置计划）；
+ * 时限 = 最近一次重置时间（min nextResetTime）的倒计时。
+ * 无 quota / 无重置时间 / 已过期（等 60s 轮询刷新）→ 整个胶囊隐藏，不造假。
+ */
+function QuotaPill() {
+  const { t } = useTranslation()
+  const quota = useStore((s) => s.quota)
+  const resets = (quota?.limits ?? []).filter((l) => !!l.nextResetTime)
+  if (resets.length === 0) return null
+  const nextTs = Math.min(...resets.map((l) => l.nextResetTime!))
+  const ms = nextTs - Date.now()
+  if (ms <= 0) return null
+  const days = Math.floor(ms / DAY_MS)
+  const hours = Math.floor((ms % DAY_MS) / 3600000)
+  const time = `${days}${t('usage.header.day')}${hours}${t('usage.header.hour')}`
+  return (
+    <span className="usage-view__quota-pill" title={t('usage.quota.resetAt', { time: fmtResetTime(nextTs) })}>
+      <span className="codicon codicon-shield" />
+      {t('usage.header.resetCredits', { count: resets.length })}
+      <span className="usage-view__quota-pill-sep">·</span>
+      {t('usage.header.resetIn', { time })}
+    </span>
+  )
+}
+
+/** 热力图窗口：26 周（GitHub 年视图裁剪同款；更早的数据看下方趋势曲线/明细表） */
+const HEAT_WEEKS = 26
+
+/**
+ * Token 活动热力图（规格§3.4）：GitHub 风格——列=周、行=7 天（周日~周六），
+ * 色阶取 var(--info) 5 档（0=底色，1~4 递进透明度）。数据仅由 appUsage.dailyModelUsage
+ * 真实按日 token 聚合驱动；无按日数据时本组件返回 null（调用方也就不渲染），不造假。
+ * 每日/每周切换：每周为按日真值的自然周聚合（同色阶）；「累计」无独立口径数据，跳过。
+ */
+function TokenHeatmap() {
+  const { t } = useTranslation()
+  const appUsage = useStore((s) => s.appUsage)
+  const [mode, setMode] = useState<'daily' | 'weekly'>('daily')
+
+  const dayTotals = new Map<string, number>()
+  for (const d of appUsage?.dailyModelUsage ?? []) {
+    if (!d.date) continue
+    dayTotals.set(d.date, (dayTotals.get(d.date) ?? 0) + (d.models ?? []).reduce((n, m) => n + (m.totalTokens ?? 0), 0))
+  }
+  if (dayTotals.size === 0) return null
+
+  // 时间窗：以「数据最晚日与今天取小」为锚，向前 26 周并对齐到周日
+  const noon = new Date()
+  noon.setHours(12, 0, 0, 0)
+  const lastDate = [...dayTotals.keys()].sort().pop()!
+  const [y, m, d] = lastDate.split('-').map(Number)
+  const anchorTs = Math.min(noon.getTime(), new Date(y, m - 1, d, 12).getTime())
+  const endTs = anchorTs + (6 - new Date(anchorTs).getDay()) * DAY_MS // 锚点所在周的周六
+  const startTs = endTs - (HEAT_WEEKS * 7 - 1) * DAY_MS
+
+  // 列（周）优先展开，供 grid-auto-flow: column 按序填充；窗口恰好覆盖 26 周 × 7 天
+  const weeks: { key: string; ts: number; v: number }[][] = []
+  let maxDaily = 0
+  for (let w = 0; w < HEAT_WEEKS; w++) {
+    const week: { key: string; ts: number; v: number }[] = []
+    for (let dow = 0; dow < 7; dow++) {
+      const ts = startTs + (w * 7 + dow) * DAY_MS
+      const v = dayTotals.get(localISO(new Date(ts))) ?? 0
+      if (v > maxDaily) maxDaily = v
+      week.push({ key: `w${w}d${dow}`, ts, v })
+    }
+    weeks.push(week)
+  }
+  const weeklyTotals = weeks.map((week) => week.reduce((n, c) => n + Math.max(0, c.v), 0))
+  const maxWeekly = Math.max(...weeklyTotals, 0)
+  const levelOf = (v: number, max: number) => (v <= 0 ? 0 : Math.min(4, 1 + Math.floor((v / max) * 3.999)))
+
+  return (
+    <section className="usage-view__chart-section">
+      <div className="usage-view__chart-head">
+        <span className="usage-view__chart-title">{t('usage.heat.title')}</span>
+        <div className="usage-view__range-tabs">
+          {(['daily', 'weekly'] as const).map((k) => (
+            <button
+              key={k}
+              className={cx('usage-view__range-tab', mode === k && 'active')}
+              onClick={() => setMode(k)}
+            >
+              {k === 'daily' ? t('usage.heat.daily') : t('usage.heat.weekly')}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        className="usage-view__heat-grid"
+        style={{ gridTemplateRows: mode === 'daily' ? `repeat(7, 12px)` : '12px' }}
+      >
+        {weeks.map((week, w) =>
+          mode === 'weekly' ? (
+            <span
+              key={week[0].key}
+              className={cx('usage-view__heat-cell', weeklyTotals[w] > 0 && `l${levelOf(weeklyTotals[w], maxWeekly)}`)}
+              title={`${t('usage.heat.weekly')} · ${fmtBig(weeklyTotals[w])}`}
+            />
+          ) : (
+            week.map((c) => {
+              const lv = levelOf(c.v, maxDaily)
+              const date = localISO(new Date(c.ts))
+              return (
+                <span
+                  key={c.key}
+                  className={cx('usage-view__heat-cell', lv > 0 && `l${lv}`)}
+                  title={c.v > 0 ? `${date} · ${fmtBig(c.v)}` : date}
+                />
+              )
+            })
+          ),
+        )}
+      </div>
+      <div className="usage-view__heat-legend">
+        <span>{t('usage.heat.less')}</span>
+        {[0, 1, 2, 3, 4].map((lv) => (
+          <span key={lv} className={cx('usage-view__heat-cell', 'is-swatch', lv > 0 && `l${lv}`)} />
+        ))}
+        <span>{t('usage.heat.more')}</span>
+      </div>
+    </section>
+  )
+}
+
 /** 应用用量 tab（usage/stats：本地聚合，含第三方模型）*/
 function AppUsageTab() {
   const { t } = useTranslation()
@@ -70,7 +242,6 @@ function AppUsageTab() {
   const appUsageRange = useStore((s) => s.appUsageRange)
   const appUsageError = useStore((s) => s.appUsageError)
   const setAppUsageRange = useStore((s) => s.setAppUsageRange)
-  const loadAppUsage = useStore((s) => s.loadAppUsage)
 
   const rangeTabs: { key: AppUsageRange; label: string }[] = [
     { key: '7d', label: t('usage.range.last7') },
@@ -79,9 +250,11 @@ function AppUsageTab() {
   ]
 
   const s = appUsage?.summary
-  // 指标卡（值缺省整卡不渲染）
-  const stats: { label: string; value: string }[] = [
-    { label: t('usage.app.stat.totalTokens'), value: s?.totalTokens != null ? fmtBig(s.totalTokens) : '' },
+  // 统计卡（规格§3.5 官方样式：大数字+标签+红绿涨跌；值缺省整卡不渲染）。
+  // 涨跌仅 Token 卡有（协议只有 token 有日粒度数据，见 tokenDelta7d 注释）。
+  const delta = tokenDelta7d(appUsage?.dailyModelUsage)
+  const stats: { label: string; value: string; delta?: number | null }[] = [
+    { label: t('usage.app.stat.totalTokens'), value: s?.totalTokens != null ? fmtBig(s.totalTokens) : '', delta },
     { label: t('usage.app.stat.requests'), value: s != null && appUsage?.models ? String(appUsage.models.reduce((n, m) => n + (m.requestCount ?? 0), 0)) : '' },
     { label: t('usage.app.stat.sessions'), value: s?.totalSessions != null ? String(s.totalSessions) : '' },
     { label: t('usage.app.stat.turns'), value: s?.totalTurns != null ? String(s.totalTurns) : '' },
@@ -116,13 +289,6 @@ function AppUsageTab() {
         <div className="usage-view__section-head">
           <h3 className="usage-view__section-title">{t('usage.app.title')}</h3>
           <span className="usage-view__refresh-time">{t('usage.app.source')}</span>
-          <button
-            className="usage-view__icon-btn"
-            onClick={() => loadAppUsage()}
-            title={t('usage.quota.refresh')}
-          >
-            <span className="codicon codicon-refresh" />
-          </button>
         </div>
 
         <div className="usage-view__range-bar">
@@ -147,12 +313,30 @@ function AppUsageTab() {
               <div className="usage-view__stat-grid">
                 {stats.map((x) => (
                   <div key={x.label} className="usage-view__stat">
+                    <span className="usage-view__stat-value">
+                      {x.value}
+                      {x.delta != null && (
+                        <span
+                          className={cx('usage-view__delta', x.delta >= 0 ? 'is-up' : 'is-down')}
+                          title={t('usage.delta.vsPrev7d')}
+                        >
+                          {x.delta >= 0 ? '▲' : '▼'}
+                          {Math.abs(x.delta * 100).toFixed(0)}%
+                        </span>
+                      )}
+                    </span>
                     <span className="usage-view__stat-label">{x.label}</span>
-                    <span className="usage-view__stat-value">{x.value}</span>
                   </div>
                 ))}
               </div>
             )}
+
+            {/* 活跃度统计行（规格§3.3：累计Token/峰值/累计时长/当前连续/最长连续 5 格）：
+                AppUsageSummary 仅有 totalTokens（已在上方统计卡展示），峰值 Token/累计使用时长/
+                当前连续天数/最长连续天数协议无字段 → 整行诚实跳过，不造假数据。 */}
+
+            {/* Token 活动热力图（规格§3.4）：dailyModelUsage 无按日数据时组件返回 null 不渲染 */}
+            <TokenHeatmap />
 
             {series.length > 0 && (
               <section className="usage-view__chart-section">
@@ -218,7 +402,6 @@ function PlanUsageTab() {
   const { t } = useTranslation()
   const quota = useStore((s) => s.quota)
   const quotaLoading = useStore((s) => s.quotaLoading)
-  const quotaFetchedAt = useStore((s) => s.quotaFetchedAt)
   const usageProvider = useStore((s) => s.usageProvider)
   const usageError = useStore((s) => s.usageError)
   const modelUsage = useStore((s) => s.modelUsage)
@@ -279,23 +462,12 @@ function PlanUsageTab() {
 
   return (
     <>
-      {/* 额度区 */}
+      {/* 额度区（上次刷新/刷新按钮已上移页头，现有功能保留） */}
       <section className="usage-view__section">
         <div className="usage-view__section-head">
           <h3 className="usage-view__section-title">
             {quota?.level ? t('usage.quota.titleWithPlan', { level: quota.level }) : t('usage.quota.title')}
           </h3>
-          {quotaFetchedAt > 0 && (
-            <span className="usage-view__refresh-time">{t('usage.quota.lastRefresh', { time: fmtTime(quotaFetchedAt) })}</span>
-          )}
-          <button
-            className="usage-view__icon-btn"
-            onClick={() => loadQuota()}
-            disabled={quotaLoading}
-            title={t('usage.quota.refresh')}
-          >
-            <span className={cx('codicon codicon-refresh', quotaLoading && 'spin')} />
-          </button>
         </div>
         {/* 查询凭证提示：回退链可能落到非订阅渠道（API Key 渠道/第三方），数据口径不同需区分 */}
         {usageProvider && (
@@ -421,12 +593,17 @@ function PlanUsageTab() {
 export function UsageView() {
   const { t } = useTranslation()
   const loadAppUsage = useStore((s) => s.loadAppUsage)
+  const loadQuota = useStore((s) => s.loadQuota)
+  const quotaLoading = useStore((s) => s.quotaLoading)
+  const quotaFetchedAt = useStore((s) => s.quotaFetchedAt)
   const [tab, setTab] = useState<'app' | 'plan'>('app')
 
-  // 应用用量随挂载预拉（tab 切换回来即有数据）
+  // 应用用量随挂载预拉（tab 切换回来即有数据）；额度仅在会话内从未拉过时补拉——
+  // 页头胶囊需要 quota，但 PlanUsageTab 挂载也会 loadQuota，避免叠加双请求
   useEffect(() => {
     loadAppUsage()
-  }, [loadAppUsage])
+    if (useStore.getState().quotaFetchedAt === 0) loadQuota()
+  }, [loadAppUsage, loadQuota])
 
   const mainTabs: { key: 'app' | 'plan'; label: string }[] = [
     { key: 'app', label: t('usage.app.tab') },
@@ -435,6 +612,28 @@ export function UsageView() {
 
   return (
     <div className="usage-view">
+      {/* 页头（规格§3.1）：标题 + 剩余额度胶囊 + 最近刷新时间/刷新 */}
+      <div className="usage-view__header">
+        <h2 className="usage-view__page-title">{t('usage.header.title')}</h2>
+        <span className="usage-view__header-spacer" />
+        <QuotaPill />
+        {quotaFetchedAt > 0 && (
+          <span className="usage-view__refresh-time">
+            {t('usage.quota.lastRefresh', { time: fmtTime(quotaFetchedAt) })}
+          </span>
+        )}
+        <button
+          className="usage-view__icon-btn"
+          onClick={() => {
+            loadQuota()
+            loadAppUsage()
+          }}
+          disabled={quotaLoading}
+          title={t('usage.quota.refresh')}
+        >
+          <span className={cx('codicon codicon-refresh', quotaLoading && 'spin')} />
+        </button>
+      </div>
       <div className="usage-view__main-tabs">
         {mainTabs.map((x) => (
           <button

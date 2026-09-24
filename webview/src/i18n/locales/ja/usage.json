@@ -1,4 +1,11 @@
 {
+  "header": {
+    "title": "利用統計",
+    "resetCredits": "リセット {{count}} 回",
+    "resetIn": "残り {{time}}",
+    "day": "日",
+    "hour": "時間"
+  },
   "quota": {
     "title": "利用枠",
     "titleWithPlan": "利用枠（{{level}} プラン）",
@@ -43,6 +50,16 @@
     "thirdParty": "サードパーティ"
   },
   "detail": "利用明細",
+  "heat": {
+    "title": "Token アクティビティ",
+    "daily": "日別",
+    "weekly": "週別",
+    "less": "少",
+    "more": "多"
+  },
+  "delta": {
+    "vsPrev7d": "前 7 日間比"
+  },
   "range": {
     "today": "当日",
     "last7": "過去 7 日間",

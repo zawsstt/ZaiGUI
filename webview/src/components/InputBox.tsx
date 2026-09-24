@@ -8,7 +8,8 @@
  * - /斜杠命令技能选择（行首 / 触发，磁盘扫描 skill/command；下拉分组展示，命令组排在技能组前优先匹配）
  * - 输入历史导航（useInputHistory：空输入 ArrowUp 回溯、ArrowDown 前进）
  * - 历史前缀幽灵补全（findHistorySuggestion：输入匹配历史前缀显示灰色后缀，Tab 采纳/Esc 关闭）
- * - 发送/停止 28×28 互斥（isStreaming ? codicon-debug-stop : codicon-send）
+ * - 发送/停止 28×28 互斥（isStreaming ? codicon-debug-stop : codicon-arrow-up，
+ *   底栏顺序对齐官方客户端：左[模式] 右[模型][思考档][发送]，见 style-spec-official §1）
  * - 排队消息列表（卡片顶部，MessageQueue 组件：序号+预览+立即发送+删除）
  * - 引用 chips 区（技能+文件，对齐 cc-gui：MessageQueue 之下、ContextBar 之上，不贴输入框）
  *
@@ -1799,10 +1800,13 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
         </div>
 
         <div className="button-area">
-          {/* 底部左区顺序对齐 cc-gui ButtonArea：权限模式 → 模型 → 思考深度
-              （子智能体下拉在上方附件栏右侧，见 input-box-topbar-right）*/}
+          {/* 底栏顺序对齐官方客户端（style-spec-official §1.5）：左区 [+附件（上方工具条）]
+              [权限模式]；右区 [模型] [思考档] [divider] [润色] [发送钮]。
+              （子智能体下拉在上方附件栏右侧，见 input-box-topbar）*/}
           <div className="button-area-left">
             <ModeSelect />
+          </div>
+          <div className="button-area-right">
             {onModelSelect && (
               <ModelSelect
                 currentModel={currentModel ?? null}
@@ -1812,8 +1816,6 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
               />
             )}
             <ThoughtLevelSelect />
-          </div>
-          <div className="button-area-right">
             <div className="button-divider" />
             {/* 提示词润色（cc-gui enhance-prompt-button：发送按钮左侧，设置→行为默认
                 关闭；开启后走常驻 app-server 的 workspace/generateText，结果弹对比窗确认后回填）*/}
@@ -1866,7 +1868,8 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
                 disabled={!canSend}
                 title={t('input.send')}
               >
-                <span className="codicon codicon-send" />
+                {/* 官方客户端为上箭头（非纸飞机），见 style-spec-official §1.1 */}
+                <span className="codicon codicon-arrow-up" />
               </button>
             )}
           </div>

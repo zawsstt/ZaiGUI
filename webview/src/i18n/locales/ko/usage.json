@@ -1,4 +1,11 @@
 {
+  "header": {
+    "title": "사용 통계",
+    "resetCredits": "리셋 {{count}}회",
+    "resetIn": "{{time}} 남음",
+    "day": "일",
+    "hour": "시간"
+  },
   "quota": {
     "title": "할당량",
     "titleWithPlan": "할당량({{level}} 플랜)",
@@ -43,6 +50,16 @@
     "thirdParty": "서드파티"
   },
   "detail": "사용량 상세",
+  "heat": {
+    "title": "Token 활동",
+    "daily": "일별",
+    "weekly": "주별",
+    "less": "적음",
+    "more": "많음"
+  },
+  "delta": {
+    "vsPrev7d": "이전 7일 대비"
+  },
   "range": {
     "today": "오늘",
     "last7": "최근 7일",

@@ -2,7 +2,7 @@
  * P1-W2B 面板冒烟 + 交互测试（jsdom）
  *
  * 覆盖：
- *   1. PluginMarketPanel：清单渲染 + 安装/启停 op 发送
+ *   1. PluginMarketPanel：页头分段计数/hash 跳转 + 搜索过滤 + 清单渲染 + 展开后安装/启停 op 发送
  *   2. HooksPanel：事件分组展示 + JSON 校验拦截 + 合法保存发送 hooksConfigWrite
  *   3. OffPeakPanel：新建 offPeakCreate 发送（含 schedule 透传、空 prompt 拦截）
  *   4. BackgroundTasksPanel：五类徽标渲染 + 取消 op；HookTrustReviewDialog 允许/拒绝 op
@@ -28,7 +28,7 @@ import { BackgroundTasksPanel } from '@/components/BackgroundTasksPanel'
 import { HookTrustReviewDialog } from '@/components/HookTrustReviewDialog'
 import { PermissionApprovalDialog } from '@/components/PermissionApprovalDialog'
 import { useStore, handleResponse } from '@/store/useStore'
-import type { PermissionOption, PluginMarketItem, HooksConfigData, BackgroundTaskItem, WorkspaceHookReviewNoticeData } from '@/types/messages'
+import type { PermissionOption, PluginMarketItem, HooksConfigData, BackgroundTaskItem, WorkspaceHookReviewNoticeData, McpServerInfo, SkillInfo } from '@/types/messages'
 
 const OPTIONS: PermissionOption[] = [
   { kind: 'allow_once', name: 'Allow once', optionId: 'allow_once' },
@@ -41,6 +41,7 @@ const dispatch = (msg: Parameters<typeof handleResponse>[0]) =>
 
 beforeEach(() => {
   sent.length = 0
+  window.location.hash = ''
 })
 
 afterEach(() => {
@@ -49,6 +50,7 @@ afterEach(() => {
     useStore.setState({
       pluginMarket: null, pluginMarketLoading: false, pluginMarketError: null,
       pluginMarketBusyId: null, pluginMarketNotice: null,
+      mcpServers: null, skills: null,
       hooksConfig: null, hooksConfigLoading: false, hooksConfigError: null, hooksConfigSavedAt: null,
       hookTrustReview: null,
       bgTaskList: null, bgTaskListLoading: false, bgTaskListError: null,
@@ -67,28 +69,76 @@ describe('PluginMarketPanel', () => {
     { id: 'browser-use', name: 'browser-use', description: '浏览器自动化', version: '0.5.1', enabled: true, installed: true, marketplace: 'official' },
     { id: 'docs-sync', name: 'docs-sync', description: '文档同步', enabled: false, installed: false, marketplace: 'community' },
   ]
+  const MCP_SERVERS: McpServerInfo[] = [
+    { name: 'context7', scope: 'user', transport: 'stdio', command: 'npx', enabled: true, configPath: 'c.json' },
+    { name: 'web-reader', scope: 'user', transport: 'http', url: 'https://x', enabled: true, configPath: 'c.json' },
+  ]
+  const SKILLS: SkillInfo[] = [
+    { name: 's1', path: 'p1', directory: 'd', scope: 'user', source: 'zcode', enabled: true },
+    { name: 's2', path: 'p2', directory: 'd', scope: 'project', source: 'zcode', enabled: true },
+    { name: 's3', path: 'p3', directory: 'd', scope: 'plugin', source: 'plugin', enabled: false },
+  ]
 
-  it('渲染清单：已装/远端分组 + 市场源', () => {
+  it('渲染清单：页头分段计数 + 已装/远端分组 + 市场源', () => {
     act(() => {
       useStore.setState({
         pluginMarket: { plugins: PLUGINS, marketplaces: [{ name: 'official', url: 'https://x' }] },
+        mcpServers: MCP_SERVERS,
+        skills: SKILLS,
       })
     })
-    render(<PluginMarketPanel />)
+    const { container } = render(<PluginMarketPanel />)
     expect(screen.getByText('browser-use')).toBeTruthy()
     expect(screen.getByText('docs-sync')).toBeTruthy()
-    // 分组标签是复合文本节点（已安装（N） · N 个启用），用子串匹配
-    expect(screen.getByText(/已安装（1）/)).toBeTruthy()
-    expect(screen.getByText(/1 个启用/)).toBeTruthy()
-    // 'official' 同时出现在插件卡（marketplace 徽标）与市场源清单
+    expect(screen.getByText('已安装')).toBeTruthy()
+    expect(screen.getByText('市场可安装')).toBeTruthy()
+    // 'official' 同时出现在插件卡（来源 pill）与市场源清单
     expect(screen.getAllByText('official').length).toBeGreaterThanOrEqual(2)
+    // 页头分段：插件=本面板条数；MCP/技能=对应 store 清单计数
+    expect(container.querySelector('.plugin-market__seg')!.textContent).toBe('插件2MCP2技能3')
   })
 
-  it('远端插件安装按钮发送 pluginMarketInstall', () => {
+  it('分段计数兜底：MCP/技能 store 无清单时显示无数字纯文字', () => {
+    act(() => {
+      useStore.setState({ pluginMarket: { plugins: PLUGINS, marketplaces: [] }, mcpServers: null, skills: null })
+    })
+    const { container } = render(<PluginMarketPanel />)
+    expect(container.querySelector('.plugin-market__seg')!.textContent).toBe('插件2MCP技能')
+  })
+
+  it('点 MCP/技能分段走现有 hash 路由跳对应设置页签', () => {
     act(() => {
       useStore.setState({ pluginMarket: { plugins: PLUGINS, marketplaces: [] } })
     })
     render(<PluginMarketPanel />)
+    fireEvent.click(screen.getByText('MCP'))
+    expect(window.location.hash).toBe('#mcp')
+    fireEvent.click(screen.getByText('技能'))
+    expect(window.location.hash).toBe('#skills')
+  })
+
+  it('搜索框客户端过滤名称+描述（忽略大小写）；无匹配显示空态', () => {
+    act(() => {
+      useStore.setState({ pluginMarket: { plugins: PLUGINS, marketplaces: [] } })
+    })
+    render(<PluginMarketPanel />)
+    const input = screen.getByPlaceholderText('搜索插件...')
+    fireEvent.change(input, { target: { value: 'DOCS' } }) // 名称 contains，忽略大小写
+    expect(screen.getByText('docs-sync')).toBeTruthy()
+    expect(screen.queryByText('browser-use')).toBeNull()
+    fireEvent.change(input, { target: { value: '浏览器' } }) // 描述 contains
+    expect(screen.getByText('browser-use')).toBeTruthy()
+    expect(screen.queryByText('docs-sync')).toBeNull()
+    fireEvent.change(input, { target: { value: 'zzz不匹配' } })
+    expect(screen.getByText('无匹配插件')).toBeTruthy()
+  })
+
+  it('远端插件行卡展开后安装按钮发送 pluginMarketInstall', () => {
+    act(() => {
+      useStore.setState({ pluginMarket: { plugins: PLUGINS, marketplaces: [] } })
+    })
+    render(<PluginMarketPanel />)
+    fireEvent.click(screen.getByText('docs-sync')) // 展开行卡
     fireEvent.click(screen.getByText('安装'))
     expect(sent.some((m) => m.op === 'pluginMarketInstall' && m.pluginId === 'docs-sync' && m.marketplace === 'community')).toBe(true)
   })

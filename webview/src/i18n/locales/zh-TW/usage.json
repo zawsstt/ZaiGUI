@@ -1,4 +1,11 @@
 {
+  "header": {
+    "title": "使用統計",
+    "resetCredits": "{{count}} 次重置額度",
+    "resetIn": "剩餘 {{time}}",
+    "day": "天",
+    "hour": "小時"
+  },
   "quota": {
     "title": "額度",
     "titleWithPlan": "額度（{{level}} 套餐）",
@@ -43,6 +50,16 @@
     "thirdParty": "第三方"
   },
   "detail": "用量明細",
+  "heat": {
+    "title": "Token 活動",
+    "daily": "每日",
+    "weekly": "每週",
+    "less": "少",
+    "more": "多"
+  },
+  "delta": {
+    "vsPrev7d": "較前 7 天"
+  },
   "range": {
     "today": "當日",
     "last7": "近 7 天",

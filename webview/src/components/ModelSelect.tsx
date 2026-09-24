@@ -1,9 +1,17 @@
 /**
- * 模型选择下拉（cc-gui ModelSelect 简化版）
+ * 模型选择下拉（官方客户端结构对齐，style-spec-official §1.3/§1.4）
  *
- * - 按钮：当前模型名（超长省略）+ chevron-down，hover 变 --bg-hover
- * - 下拉：向上弹出（bottom:100%），按 provider 分组，项 = modelName + 次级 providerName
- * - 外部点击 / Escape 关闭；当前选中项高亮
+ * - 触发器：用量环 ◎（SVG 圆环 stroke 2 / r 5.5）+ 当前模型名 + chevron-down。
+ *   环色按 store quota 剩余百分比映射：>50 绿 / 20-50 橙 / <20 红；无 quota 数据为灰。
+ *   （quota 来自 bigmodel monitor 接口，第三方渠道无数据 → 恒灰，符合"无则灰"语义）
+ * - 下拉结构：
+ *     标题行「选择模型」+ 当前渠道徽章（个人/团队套餐 PlanBadge）
+ *     当前渠道模型平铺（激活项左侧 ✓，名称后跟 meta 徽章：视觉 / 上下文窗口，无则不显示）
+ *     其它渠道为子菜单行（渠道名 + 右箭头 >，hover 临时展开 / 点击固定展开）
+ *     底部 sticky 入口：刷新模型 + 管理模型（跳设置页 models tab，复用现有路由）
+ * - 数据全部来自现有 store（models/quota），缺字段宽容降级（无 plan 不显徽章、
+ *   无 contextWindow 不显窗口徽章、无法定位当前渠道时全部按子菜单展示），不造假数据
+ * - 外部点击 / Escape 关闭；悬停信息卡（模型三行详情）保留
  *
  * 数据来源：~/.zcode/v2/config.json 的 provider 注册表（setModel 只能切已注册 provider）
  */
@@ -13,10 +21,28 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '@/store/useStore'
 import { fmtTokens } from '@/utils/format'
-import type { ModelOption } from '@/types/messages'
+import type { ModelOption, QuotaData } from '@/types/messages'
 import { ModelIcon } from './ModelIcon'
 import { PlanBadge, VisionBadge } from './PlanBadge'
 import '../styles/input-box.less'
+
+/** 无 quota 数据时的灰色（官方客户端"无数据"档）*/
+const RING_COLOR_NO_DATA = '#6b6b68'
+
+/**
+ * 用量环颜色（官方语义，style-spec-official §1.3）：按剩余百分比三档取色。
+ * quota.limits 可能多档（5 小时/每周/MCP），取最小剩余（最紧的一档）代表整体额度。
+ */
+export function quotaRingColor(quota: QuotaData | null | undefined): string {
+  const remainPcts = (quota?.limits ?? [])
+    .map((l) => l.percentage)
+    .filter((p): p is number => typeof p === 'number' && Number.isFinite(p))
+  if (remainPcts.length === 0) return RING_COLOR_NO_DATA
+  const remain = Math.min(...remainPcts)
+  if (remain > 50) return '#45b881'
+  if (remain >= 20) return '#ec8b33'
+  return '#e5695e'
+}
 
 interface Props {
   /** 当前会话模型（null 时回退到消息 footer 的 modelID）*/
@@ -34,7 +60,11 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
   const messages = useStore((s) => s.messages)
   const refreshModels = useStore((s) => s.refreshModels)
   const modelsRefreshing = useStore((s) => s.modelsRefreshing)
+  const quota = useStore((s) => s.quota)
   const [open, setOpen] = useState(false)
+  /** 点击固定展开的子菜单渠道（再点同一行收起）；hoverChannel 优先级更高 */
+  const [pinnedChannel, setPinnedChannel] = useState<string | null>(null)
+  const [hoverChannel, setHoverChannel] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   // 展示名：currentModel 优先，回退消息推断的 modelID，再回退「模型」
@@ -58,6 +88,35 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
     }
     return [...map.entries()]
   }, [models])
+
+  // 当前渠道：currentModel → 消息推断模型的 provider → 唯一渠道兜底（无会话也能平铺）。
+  // 都确定不了（多渠道且未选模型）则全部按子菜单展示，不猜。
+  const currentChannelId = useMemo(() => {
+    if (currentModel?.providerId) return currentModel.providerId
+    if (displayName) {
+      const hit = models.find((m) => m.modelId === displayName)
+      if (hit) return hit.providerId
+    }
+    return groups.length === 1 ? groups[0][0] : undefined
+  }, [currentModel, displayName, models, groups])
+
+  const currentChannelGroup = useMemo(
+    () => groups.find(([pid]) => pid === currentChannelId),
+    [groups, currentChannelId],
+  )
+  const otherGroups = useMemo(
+    () => groups.filter(([pid]) => pid !== currentChannelId),
+    [groups, currentChannelId],
+  )
+  const expandedChannel = hoverChannel ?? pinnedChannel
+
+  // 下拉关闭时复位子菜单展开态（下次打开从收起开始）
+  useEffect(() => {
+    if (!open) {
+      setPinnedChannel(null)
+      setHoverChannel(null)
+    }
+  }, [open])
 
   // 外部点击关闭
   useEffect(() => {
@@ -86,6 +145,29 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
 
   // 是否有确定的模型（currentModel 或消息推断的 modelID）
   const hasModel = !!(currentModel || displayName)
+
+  /** 下拉模型项：激活项左侧 ✓ → 模型图标 → 名称 → meta 徽章（视觉/上下文，缺省不显）*/
+  const renderModelItem = (m: ModelOption, nested = false) => (
+    <div
+      key={`${m.providerId}/${m.modelId}`}
+      className={`selector-dropdown-item ${isCurrent(m) ? 'is-selected' : ''} ${nested ? 'selector-dropdown-item--nested' : ''}`}
+      onClick={() => handleSelect(m.modelId, m.providerId)}
+    >
+      {isCurrent(m) && (
+        <span className="codicon codicon-check selector-dropdown-item-check selector-dropdown-item-check--lead" />
+      )}
+      <ModelIcon modelId={m.modelId} providerId={m.providerId} size={16} />
+      <div className="selector-dropdown-item-main">
+        <span className="selector-dropdown-item-name">{m.modelName}</span>
+        {m.supportsImages && <VisionBadge />}
+        {typeof m.contextWindow === 'number' && m.contextWindow > 0 && (
+          <span className="selector-dropdown-item-ctx" title={t('models.contextTitle')}>
+            {fmtTokens(m.contextWindow)}
+          </span>
+        )}
+      </div>
+    </div>
+  )
 
   // 悬停信息卡：选中模型的三行详情（供应商/模型名/上下文窗口）。JCEF 不渲染原生
   // title 提示，走 createPortal + fixed（ContextRing 同款方案）；仅在选中且能匹配到
@@ -140,13 +222,10 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
         }}
         onMouseLeave={() => setHovered(false)}
       >
-        {hasModel && (
-          <ModelIcon
-            modelId={currentModel?.modelId ?? displayName ?? undefined}
-            providerId={currentModel?.providerId}
-            size={11}
-          />
-        )}
+        {/* 用量环 ◎：quota 有数据按剩余%取色，无数据灰（官方客户端同位元素）*/}
+        <svg className="model-quota-ring" width={13} height={13} viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5" fill="none" stroke={quotaRingColor(quota)} strokeWidth="2" />
+        </svg>
         <span
           className={`selector-button-text ${!hasModel ? 'selector-button-text--placeholder' : ''} ${
             hasModel && displayName && /[a-z]/.test(displayName) && !/[A-Z]/.test(displayName)
@@ -180,36 +259,47 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
 
       {open && (
         <div className="selector-dropdown">
+          {/* 标题行：「选择模型」+ 当前渠道徽章（个人/团队，无 plan 不显）*/}
+          <div className="selector-dropdown-header">
+            <span className="selector-dropdown-header-title">{t('input.model.title')}</span>
+            {currentChannelGroup && <PlanBadge plan={currentChannelGroup[1][0]?.plan} />}
+          </div>
+
           {groups.length === 0 && (
             /* 空态不可禁按钮/不渲染下拉：用户在 Zcode 客户端改完配置回来要能点
                刷新拉新（下拉是刷新入口，置灰会死锁——只能去设置页刷）*/
             <div className="selector-dropdown-empty">{t('models.emptyHint')}</div>
           )}
-          {groups.map(([providerId, items]) => (
-            <div key={providerId} className="selector-dropdown-group">
-              <div className="selector-dropdown-group-title">
-                {items[0]?.providerName ?? providerId}
-                <PlanBadge plan={items[0]?.plan} />
-              </div>
-              {items.map((m) => (
+
+          {/* 当前渠道模型平铺（无当前渠道时整段省略，全部走子菜单）*/}
+          {currentChannelGroup?.[1].map((m) => renderModelItem(m))}
+
+          {/* 其它渠道：子菜单行（渠道名 + 右箭头，hover 临时展开 / 点击固定展开）。
+              两个内置套餐渠道名相同，徽章（个人/团队）区分 */}
+          {otherGroups.map(([providerId, items]) => {
+            const expanded = expandedChannel === providerId
+            return (
+              <div
+                key={providerId}
+                className="selector-dropdown-submenu"
+                onMouseEnter={() => setHoverChannel(providerId)}
+                onMouseLeave={() => setHoverChannel(null)}
+              >
                 <div
-                  key={m.modelId}
-                  className={`selector-dropdown-item ${isCurrent(m) ? 'is-selected' : ''}`}
-                  onClick={() => handleSelect(m.modelId, m.providerId)}
+                  className={`selector-dropdown-submenu-row ${expanded ? 'is-expanded' : ''}`}
+                  onClick={() => setPinnedChannel((p) => (p === providerId ? null : providerId))}
                 >
-                  <ModelIcon modelId={m.modelId} providerId={m.providerId} size={16} />
-                  <div className="selector-dropdown-item-main">
-                    <span className="selector-dropdown-item-name">{m.modelName}</span>
-                    {m.supportsImages && <VisionBadge />}
-                    {isCurrent(m) && <span className="codicon codicon-check selector-dropdown-item-check" />}
-                  </div>
+                  <span className="selector-dropdown-submenu-name">{items[0]?.providerName ?? providerId}</span>
+                  <PlanBadge plan={items[0]?.plan} />
+                  <span className="codicon codicon-chevron-right selector-dropdown-submenu-arrow" />
                 </div>
-              ))}
-            </div>
-          ))}
+                {expanded && items.map((m) => renderModelItem(m, true))}
+              </div>
+            )
+          })}
 
           {/* 底部双入口（sticky 吸底，模型多时不滚出视口）：左=手动刷新（客户端改完
-              配置无需切设置页即可拉新），右=跳设置页模型管理（增删改自定义渠道） */}
+              配置无需切设置页即可拉新），右=管理模型（跳设置页模型管理，增删改自定义渠道） */}
           <div className="selector-dropdown-footer">
             <div
               className={`selector-dropdown-refresh ${modelsRefreshing ? 'is-refreshing' : ''}`}

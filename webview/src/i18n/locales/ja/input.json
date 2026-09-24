@@ -6,12 +6,13 @@
   "send": "送信 (Enter)",
   "stop": "生成を停止",
   "model": {
+    "title": "モデルを選択",
     "selectModel": "モデルを選択",
     "provider": "プロバイダー：",
     "model": "モデル：",
     "contextWindow": "コンテキストウィンドウ：",
     "refresh": "更新",
-    "manage": "管理"
+    "manage": "モデル管理"
   },
   "mode": {
     "title": "権限モード",

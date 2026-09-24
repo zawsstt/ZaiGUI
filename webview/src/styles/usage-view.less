@@ -19,20 +19,65 @@
     border-radius: 3px;
   }
 
+  /* 页头（规格§3.1）：标题 + 剩余额度胶囊 + 最近刷新时间/刷新 */
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__page-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  &__header-spacer {
+    flex: 1;
+  }
+
+  /* 剩余额度胶囊：描边圆角 pill（通用件 §4：1px 描边 / 999 圆角 / 11px / 2px 8px）*/
+  &__quota-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border: 1px solid var(--border-primary);
+    border-radius: 999px;
+    font-size: var(--fs-hint);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    .codicon {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+  }
+
+  &__quota-pill-sep {
+    color: var(--text-muted);
+  }
+
+  /* 主 tab：segmented control（通用件 §4：容器 8px 圆角底 --bg-tertiary，
+     选中项 --bg-elevated + 主文字，未选中 --text-tertiary）*/
   &__main-tabs {
     display: inline-flex;
-    gap: 4px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--border-primary);
+    align-self: flex-start;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-tertiary);
+    border-radius: 8px;
   }
 
   &__main-tab {
     background: transparent;
-    border: 1px solid transparent;
+    border: none;
     border-radius: 6px;
-    padding: 5px 14px;
+    padding: 4px 14px;
     font-size: var(--fs-body);
-    color: var(--text-secondary);
+    color: var(--text-tertiary);
     cursor: pointer;
     transition: all 0.15s;
 
@@ -40,8 +85,9 @@
       color: var(--text-primary);
     }
     &.active {
-      background: var(--accent-primary, #3574f0);
-      color: #fff;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 600;
     }
   }
 
@@ -51,6 +97,7 @@
     gap: 8px;
   }
 
+  /* 统计卡（规格§3.5 官方样式）：大数字在上 + 涨跌徽章 + 下方小标签 */
   &__stat {
     display: flex;
     flex-direction: column;
@@ -67,10 +114,70 @@
   }
 
   &__stat-value {
-    font-size: 15px;
-    font-weight: 600;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 红绿涨跌（规格§3.5）：▲ 绿 / ▼ 红 #e5695e */
+  &__delta {
+    font-size: var(--fs-hint);
+    font-weight: 600;
+
+    &.is-up {
+      color: var(--success);
+    }
+    &.is-down {
+      color: #e5695e;
+    }
+  }
+
+  /* Token 活动热力图（规格§3.4）：列=周、行=7 天，色阶 var(--info) 5 档 */
+  &__heat-grid {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 3px;
+    width: max-content;
+  }
+
+  &__heat-cell {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--bg-tertiary);
+
+    &.l1 {
+      background: var(--info);
+      opacity: 0.25;
+    }
+    &.l2 {
+      background: var(--info);
+      opacity: 0.45;
+    }
+    &.l3 {
+      background: var(--info);
+      opacity: 0.7;
+    }
+    &.l4 {
+      background: var(--info);
+    }
+
+    &.is-swatch {
+      width: 10px;
+      height: 10px;
+    }
+  }
+
+  &__heat-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--fs-hint);
+    color: var(--text-tertiary);
   }
 
   &__badge {
@@ -165,29 +272,32 @@
     flex-wrap: wrap;
   }
 
+  /* 范围/热力图切换：与主 tab 同款 segmented control（通用件 §4）*/
   &__range-tabs {
     display: inline-flex;
-    gap: 4px;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-tertiary);
+    border-radius: 8px;
   }
 
   &__range-tab {
     background: transparent;
-    border: 1px solid var(--border-primary);
+    border: none;
     border-radius: 6px;
-    padding: 4px 10px;
+    padding: 3px 10px;
     font-size: var(--fs-body);
-    color: var(--text-secondary);
+    color: var(--text-tertiary);
     cursor: pointer;
     transition: all 0.15s;
 
     &:hover {
       color: var(--text-primary);
-      border-color: var(--text-tertiary);
     }
     &.active {
-      background: var(--accent-primary, #3574f0);
-      border-color: var(--accent-primary, #3574f0);
-      color: #fff;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 600;
     }
   }
 

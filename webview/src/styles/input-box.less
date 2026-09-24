@@ -672,12 +672,24 @@
   white-space: nowrap;
 }
 
-/* 思考级别图标（按钮与下拉同款）：codicon 简写默认 16px 在小字号文案旁偏大——
+/* 思考级别图标（下拉列表项分级图标）：codicon 简写默认 16px 在小字号文案旁偏大——
    火箭（最高）满框绘制尤其明显，压到 11px（嵌套提特异性压 codicon 0,2,0 简写）*/
 .selector-button .thought-level-icon,
 .selector-dropdown-item .thought-level-icon {
   font-size: 11px;
   line-height: 1;
+  flex-shrink: 0;
+}
+
+/* 思考档触发器前缀 ◉（内联 SVG：外环 r6 stroke1.5 + 内点 r2.5，currentColor，
+   官方客户端对齐 style-spec-official §1.2）——尺寸锚定 13px 方盒随文字色 */
+.selector-button .thought-level-trigger-icon {
+  flex-shrink: 0;
+}
+
+/* 模型触发器用量环 ◎（内联 SVG 圆环 stroke 2 / r 5.5，官方同位元素，
+   style-spec-official §1.3）：环色由组件按 quota 剩余% 内联 stroke 指定 */
+.selector-button .model-quota-ring {
   flex-shrink: 0;
 }
 
@@ -722,6 +734,59 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.3px;
+}
+
+/* 下拉标题行（官方结构 style-spec-official §1.4）：「选择模型」+ 右侧当前渠道徽章 */
+.selector-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 7px 5px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--dropdown-border, #454545);
+}
+
+.selector-dropdown-header-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 其它渠道子菜单行（官方结构 §1.4）：渠道名 + 徽章 + 右箭头 `>`，
+   hover 临时展开 / 点击固定展开（展开时箭头转向下） */
+.selector-dropdown-submenu-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-primary);
+
+  &:hover {
+    background: var(--dropdown-hover, #2a2d2e);
+  }
+}
+
+.selector-dropdown-submenu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-dropdown .selector-dropdown-submenu-arrow {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.selector-dropdown .selector-dropdown-submenu-row.is-expanded .selector-dropdown-submenu-arrow {
+  transform: rotate(90deg);
 }
 
 /* 下拉空态提示（无模型时下拉仍可开，配合底部刷新按钮拉新——置灰会死锁刷新入口）*/
@@ -809,6 +874,11 @@
   }
 }
 
+/* 子菜单展开后的模型项：相对渠道行缩进一级 */
+.selector-dropdown-item--nested {
+  padding-left: 18px;
+}
+
 .selector-dropdown-item-main {
   display: flex;
   align-items: center;
@@ -822,6 +892,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 模型 meta 徽章（上下文窗口紧凑值，如 100万/1M）：无数据不渲染 */
+.selector-dropdown-item-ctx {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  padding: 0 4px;
+  flex-shrink: 0;
 }
 
 /* 次级标注（如思考级别的「默认」）*/
@@ -848,23 +929,24 @@
   opacity: 0.5;
 }
 
-/* 发送 / 停止按钮（28×28，radius 4px）*/
+/* 发送 / 停止按钮（28×28，radius 8px，官方客户端对齐 style-spec-official §1.1）*/
 .submit-button {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: var(--button-primary);
+  background: var(--accent); /* 官方橙底 */
   border: none;
-  border-radius: 4px;
-  color: white;
+  border-radius: 8px;
+  color: #fff;
   cursor: pointer;
   transition: background 0.15s, opacity 0.15s;
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    opacity: 0.85;
+    background: var(--accent-hover);
+    opacity: 1;
   }
 
   &:disabled {
@@ -874,18 +956,18 @@
   }
 
   .codicon {
-    font-size: 14px;
+    font-size: 16px;
   }
 }
 
+/* streaming 停止态：中性深灰底 + 白色 stop 图标（官方同款，不再用红/蓝）*/
 .stop-button {
-  background: rgba(211, 47, 47, 0.1);
-  border: 1px solid rgba(211, 47, 47, 0.3);
-  color: #d32f2f;
+  background: #3a3a39;
+  color: #fff;
+  border: none;
 
   &:hover:not(:disabled) {
-    background: rgba(211, 47, 47, 0.2);
-    border-color: #d32f2f;
+    background: #4a4a48;
     opacity: 1;
   }
 }

@@ -157,6 +157,15 @@ class ZCodeProtocolClient private constructor(
      */
     var automationRequestHandler: ((method: String, params: JsonObject) -> JsonObject)? = null
 
+    /**
+     * 宿主闲时任务反向请求（offPeak/create|offPeak/list）：模型的 OffPeakCreate/
+     * OffPeakList 工具经 app-server 中继落到宿主。与 automation 同族——调度活在
+     * 宿主侧（本插件由 ZCodeOffPeakService 承载），CLI 只是客户端。method 为完整
+     * 方法名，返回应答 result；在独立线程调用。应答结构见 OffPeakPort。
+     */
+    @Volatile
+    var offPeakRequestHandler: ((method: String, params: JsonObject) -> JsonObject)? = null
+
     // -32031 恢复用的 runtimeModel 构造器（默认读 config.json 的 enabled provider；测试可注入）
     @Volatile
     var runtimeModelFactory: () -> JsonObject? = { RuntimeModels.defaultRuntimeModel() }
@@ -205,6 +214,18 @@ class ZCodeProtocolClient private constructor(
     // ============ 启动方式 ============
 
     companion object {
+
+        // ── v4 attachment 事务上限（官方 PROTOCOL_V4_LIMITS 镜像，驱动见 uploadAttachmentViaV4）──
+
+        /** 官方 attachmentChunkMaxBytes：单块解码后字节上限（512KiB） */
+        const val ATTACHMENT_CHUNK_MAX_BYTES: Int = 512 * 1024
+
+        /** 官方 attachmentMaxBytes：单附件总字节上限（20MiB） */
+        const val ATTACHMENT_MAX_BYTES: Int = 20 * 1024 * 1024
+
+        /** 官方 attachmentUploadMaxChunks：单事务分块数上限（20MiB 均分 512KiB = 40 块，正常不触顶） */
+        const val ATTACHMENT_UPLOAD_MAX_CHUNKS: Int = 64
+
         /**
          * 启动 ZCode app-server 子进程并连接
          *
@@ -503,16 +524,24 @@ class ZCodeProtocolClient private constructor(
                 })
             }
         }
-        // 体验套餐(zcode-plan 网关)模型请求前的运行时 headers 刷新（携带滑块验证 param）。
-        // 插件无法完成人机验证，如实应答 headersApplied=false：服务端在 prepare 阶段
-        // 快速失败，errorMessage 原文进入 turn.failed detail（2026-08-28 实测）——替代
-        // 此前落入 -32601 兜底的 ZodError 校验崩溃（用户只见 "Model request failed."）
+        // 模型请求前的运行时鉴权材料刷新（官方语义 2026-09-21 对齐，见
+        // ProviderRuntimeHeadersResolver）：CLI 对账号绑定渠道在回合 prepare 阶段索取
+        // 本次请求的 requestAuth（180s 超时，超时补发 providerRuntimeHeadersCancelled
+        // 通知、忽略即可）。宿主从用户渠道配置解析自定义 headers/apiKey——取到回
+        // headersApplied=true 携带 requestAuth；取不到回 headersApplied=false（errorMessage
+        // 原文进 turn.failed detail，2026-08-28 实测；zcode-plan 滑块门控渠道恒走此路——
+        // 插件无法代人完成人机验证）。解析含本地文件读 → 异步执行，不卡 reader 线程
         else if (method == "interaction/requestProviderRuntimeHeaders") {
-            respondToServer(id, buildJsonObject {
-                put("headersApplied", false)
-                put("errorMessage", "host plugin cannot provide captcha verify param " +
-                    "(zcode-plan gateway requires human verification; switch to a non-zcode-plan model)")
-            })
+            reverseRequestExecutor.execute {
+                val response = try {
+                    ProviderRuntimeHeadersResolver.resolve(params, generation)
+                } catch (e: Exception) {
+                    // resolve 自身兜底不抛；此处为 executor 级防御——不应答会让 CLI 滞留 180s
+                    println("[ZCodeProtocolClient] providerRuntimeHeaders resolve error (${e.javaClass.simpleName}): ${e.message}")
+                    ProviderRuntimeHeadersResolver.fallbackResponse()
+                }
+                respondToServer(id, response)
+            }
         }
         // 宿主浏览器反向请求（browser-use）：异步执行——navigate/screenshot 可能秒级耗时，
         // 与 requestUserInput 同理禁止阻塞 reader 线程
@@ -565,6 +594,23 @@ class ZCodeProtocolClient private constructor(
                 }
             } else {
                 respondToServer(id, error = ProtocolError(ErrorCodes.METHOD_NOT_FOUND, "宿主未注册 automationRequestHandler"))
+            }
+        }
+        // 宿主闲时任务（offPeak/*）：OffPeak 工具的宿主落点，与 automation 同族
+        // （异步执行；未注册回 -32601，模型侧至少不空等）
+        else if (method == "offPeak/create" || method == "offPeak/list") {
+            val handler = offPeakRequestHandler
+            if (handler != null) {
+                reverseRequestExecutor.execute {
+                    try {
+                        respondToServer(id, handler(method, params))
+                    } catch (e: Exception) {
+                        println("[ZCodeProtocolClient] offPeak handler error ($method, ${e.javaClass.simpleName}): ${e.message}")
+                        respondToServer(id, error = ProtocolError(ErrorCodes.INTERNAL_ERROR, e.message ?: e.javaClass.simpleName))
+                    }
+                }
+            } else {
+                respondToServer(id, error = ProtocolError(ErrorCodes.METHOD_NOT_FOUND, "宿主未注册 offPeakRequestHandler"))
             }
         }
         // 其他未知反向请求：回 -32601 避免空等
@@ -1614,6 +1660,48 @@ class ZCodeProtocolClient private constructor(
     }
 
     /**
+     * session/events — 按水位补拉历史事件（断线补发/迟到订阅自愈的 legacy 通道）。
+     *
+     * 官方参数形态（zcodeSessionEventsParamsSchema，strict）：`{sessionId, afterSeq?,
+     * limit?}`——游标是 seq 单调水位（session/event 信封的 seq），**没有**向前的
+     * beforeEventId 之类的反向游标；limit 为单次条数上限。返回 `{events:[…]}`，
+     * 数组元素与 session/event 通知的 params 同 schema，可直接
+     * [SessionEvent.fromNotification] 逐条解析。服务端实现（readEvents）走
+     * requireSession：跨进程/未激活会话报 -32004，须先 [resumeSession]。
+     *
+     * 接入点（对齐 [V4FrameMapper] 已验证的自愈路径，供宿主侧接线参考）：
+     * 1. **迟到订阅自愈**：subscribe 落在回合中途（或 resume 后重订）时，订阅前
+     *    watermark 之后的事件已不可达——以本地记录的最后 seq 为 afterSeq 补拉缺口，
+     *    解析后走与实时流相同的消费出口（v4 侧同型问题的既有解法是快照回放 +
+     *    合成 turn.started，见 mapSnapshot/mapFrame 的迟到订阅分支；本方法是 legacy
+     *    流的等价手段，且事件形态与实时流完全一致，无需映射）。
+     * 2. **断线重连**：readLoop 退出（进程崩溃/重启）后重建 client，resume + subscribe
+     *    只保证"此刻起"的推送——重连前落下的 seq 区间用本方法补齐。session/subscribe
+     *    自身也接受 afterSeq（订阅即衔接），两者取舍：重连场景优先 subscribe(afterSeq)
+     *    一次到位，本方法适合订阅已建立后发现缺口的追加补拉与分页（limit）控制。
+     * 3. 幂等读 → 走 requestWithRetry；事件可能重（消费方按 seq/eventId 幂等处理）。
+     *
+     * @param afterSeq 只取 seq 严格大于该值的事件；null = 从头取（全量重放）
+     * @param limit 单次条数上限（正整数）；null = 服务端默认
+     * @return events 数组（与 session/event 通知 params 同形的 JsonObject 列表）
+     */
+    fun replayEvents(
+        sessionId: String,
+        afterSeq: Long? = null,
+        limit: Int? = null,
+        timeoutMs: Long = 15000,
+    ): JsonArray {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            afterSeq?.let { put("afterSeq", it) }
+            limit?.let { put("limit", it) }
+        }
+        val r = requestWithRetry("session/events", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject?.get("events")?.jsonArray ?: JsonArray(emptyList())
+    }
+
+    /**
      * session/subagents — 子代理列表（running + ended，含 childSessionId/toolCallId/summary）
      * 走持久化存储，不要求会话 active（无需 resume）。endedLimit 协议默认 20、上限 100。
      */
@@ -2250,6 +2338,1167 @@ class ZCodeProtocolClient private constructor(
         }
         requireOk(r)
         return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    // ============ 插件市场 / 技能目录 / 已保存工作流（0.3.8 Wave2-A 对拍补洞）============
+    //
+    // 本节为 docs/protocol-alignment.md 对拍表「⬜ 未封装」族的薄封装批量落位：参数/返回
+    // 字段名与官方 schema 逐字对齐（foxland/ZCode packages/shared/src/zcode-protocol/
+    // index.ts，strict zod——多余字段会被 -32603 拒收，本节一律不发明字段），返回统一
+    // 透传 result JsonObject（结构在 KDoc 里注明来源 schema 名，消费端按需取键）。
+    // 重试策略：只读幂等（catalog/overview/list/get）走 requestWithRetry×2；变更类
+    // （install/uninstall/setEnabled/configure/marketplace/*）一律单发——市场操作可能
+    // clone 仓库/搬文件，超时重发有重复副作用风险。
+
+    /** workspace 引用（官方 zcodeWorkspaceRefSchema 最小形态，与 [listPlugins] 同构造）*/
+    private fun workspaceRefJson(workspacePath: String): JsonObject = buildJsonObject {
+        put("workspacePath", workspacePath)
+        put("workspaceKey", workspacePath)
+    }
+
+    /**
+     * plugins/referenceCatalog — 插件对话引用目录（Picker 数据面）。
+     *
+     * 官方 zcodePluginsReferenceCatalogParamsSchema：`{workspace, sessionId?}`；带
+     * sessionId 时读该会话创建时冻结的身份目录（authority="session"），未知会话按协议
+     * 错误 fail-closed。返回 `{authority:"session"|"workspace", plugins:[{pluginId,name,
+     * marketplace,icon?,displayName?,enabled,conflictingPluginIds,skillQualifiedNames,
+     * mcpServerNames,subagentNames,...}]}`（zcodePluginsReferenceCatalogResultSchema）。
+     */
+    fun pluginReferenceCatalog(
+        workspacePath: String,
+        sessionId: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            sessionId?.let { put("sessionId", it) }
+        }
+        val r = requestWithRetry("plugins/referenceCatalog", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/referenceCatalogWithCategory — 同 [pluginReferenceCatalog]，但条目额外
+     * 携带 `category`（仅此入口返回，旧入口保持原结构）；参数 schema 与旧入口同形。
+     */
+    fun pluginReferenceCatalogWithCategory(
+        workspacePath: String,
+        sessionId: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            sessionId?.let { put("sessionId", it) }
+        }
+        val r = requestWithRetry("plugins/referenceCatalogWithCategory", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/resolveSuggestedReference — 推荐 Prompt 的可信插件解析（可安装性判定）。
+     *
+     * 官方 zcodePluginsResolveSuggestedReferenceParamsSchema：`{workspace, stableId,
+     * operationId, clientMode, deliveryKind}`（clientMode/deliveryKind 取
+     * "desktop-continuous"，对齐 [subscribeConversationV4] 的 profile）。返回
+     * `{stableId, status:"ready"|"disabled"|"missing"|"conflict"|"unavailable",
+     * marketplace?, pluginName?, sourceTrust?, icon?, listing?, diagnostics}`——status
+     * 可操作（ready/disabled/missing）时官方保证携带 marketplace+pluginName+
+     * sourceTrust:"official"，可直接喂给 [installPlugin]。
+     */
+    fun resolveSuggestedPluginReference(
+        workspacePath: String,
+        stableId: String,
+        operationId: String,
+        timeoutMs: Long = 60000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("stableId", stableId)
+            put("operationId", operationId)
+            put("clientMode", "desktop-continuous")
+            put("deliveryKind", "desktop-continuous")
+        }
+        val r = request("plugins/resolveSuggestedReference", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/setEnabled — 启停插件。官方 zcodePluginsSetEnabledParamsSchema：
+     * `{workspace, pluginId, enabled, operationId?, scope?}`（scope 取 "user"|"workspace"）。
+     * 返回 `{plugin, enabled}`（zcodePluginsSetEnabledResultSchema）。变更类 → 单发。
+     */
+    fun setPluginEnabled(
+        workspacePath: String,
+        pluginId: String,
+        enabled: Boolean,
+        operationId: String? = null,
+        scope: String? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginId", pluginId)
+            put("enabled", enabled)
+            operationId?.let { put("operationId", it) }
+            scope?.let { put("scope", it) }
+        }
+        val r = request("plugins/setEnabled", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/overview — 插件市场面板一次读（市场/可用/已装/可恢复内置四合一）。
+     *
+     * 官方 zcodePluginsOverviewParamsSchema：`{workspace, configScope?}`。返回
+     * `{marketplaces, availablePlugins, installedPlugins, restorableBuiltins,
+     * diagnostics, capability:{supported,reason?}}`——capability.supported=false 时
+     * 面板应整体降级（CLI 无插件能力）。只读 → 走重试。
+     */
+    fun pluginOverview(
+        workspacePath: String,
+        configScope: String? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            configScope?.let { put("configScope", it) }
+        }
+        val r = requestWithRetry("plugins/overview", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/hooks/trustGrant — 工作区 hooks 授信写（宿主→CLI 方向的主动写）。
+     *
+     * 官方 zcodeWorkspaceHookTrustGrantParamsSchema：`{workspace, bundleDigest,
+     * hookDeclarationDigest}`（sha256，取自 workspace_hook_review_requested 事件载荷的
+     * 摘要钉扎字段）——授权对象是"这一份 bundle 声明"，digest 变化即失配。拒绝路径
+     * 无对应写方法：宿主本地记录即可（CLI 保持未信任，hooks 不执行）。幂等信任写
+     * → 走重试。
+     */
+    fun trustWorkspaceHooks(
+        workspacePath: String,
+        bundleDigest: String,
+        hookDeclarationDigest: String,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("bundleDigest", bundleDigest)
+            put("hookDeclarationDigest", hookDeclarationDigest)
+        }
+        val r = requestWithRetry("workspace/hooks/trustGrant", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/marketplace/add — 添加插件市场源（git url 或本地路径）。
+     *
+     * 官方 zcodePluginsMarketplaceAddParamsSchema：`{workspace, source, dryRun?,
+     * operationId?}`。返回市场快照 `{marketplace?|marketplaces?, diagnostics?}`
+     * （zcodePluginsMarketplaceMutationResultSchema）。source 需 clone → 单发长超时；
+     * 进度经 plugins/operationProgress 通知（operationId 关联）。
+     */
+    fun addPluginMarketplace(
+        workspacePath: String,
+        source: String,
+        dryRun: Boolean? = null,
+        operationId: String? = null,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("source", source)
+            dryRun?.let { put("dryRun", it) }
+            operationId?.let { put("operationId", it) }
+        }
+        val r = request("plugins/marketplace/add", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/marketplace/remove — 移除市场源（marketplace = 市场 id，非 source）。
+     * 返回同 [addPluginMarketplace]（zcodePluginsMarketplaceMutationResultSchema）。
+     */
+    fun removePluginMarketplace(
+        workspacePath: String,
+        marketplace: String,
+        timeoutMs: Long = 60000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("marketplace", marketplace)
+        }
+        val r = request("plugins/marketplace/remove", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/marketplace/update — 刷新市场源目录。marketplace 缺省 = 刷新全部市场。
+     * 返回同 [addPluginMarketplace]；clone 网络操作 → 单发长超时。
+     */
+    fun updatePluginMarketplace(
+        workspacePath: String,
+        marketplace: String? = null,
+        operationId: String? = null,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            marketplace?.let { put("marketplace", it) }
+            operationId?.let { put("operationId", it) }
+        }
+        val r = request("plugins/marketplace/update", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/install — 安装插件（含依赖闭包）。
+     *
+     * 官方 zcodePluginsInstallParamsSchema：`{workspace, pluginName, marketplace,
+     * scope?, dryRun?, operationId?}`。返回 `{installedPlugins, dependencyClosure,
+     * diagnostics}`（zcodePluginsInstallResultSchema）。clone+拷贝 → 单发长超时；
+     * 取消走 [cancelPluginOperation]（operationId 配对）。
+     */
+    fun installPlugin(
+        workspacePath: String,
+        pluginName: String,
+        marketplace: String,
+        scope: String? = null,
+        dryRun: Boolean? = null,
+        operationId: String? = null,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginName", pluginName)
+            put("marketplace", marketplace)
+            scope?.let { put("scope", it) }
+            dryRun?.let { put("dryRun", it) }
+            operationId?.let { put("operationId", it) }
+        }
+        val r = request("plugins/install", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/cancelOperation — 取消进行中的插件操作（install/marketplace 刷新等）。
+     * 官方：`{operationId}` → `{operationId, cancelled}`（cancelled=false = 已完成不可取消）。
+     */
+    fun cancelPluginOperation(operationId: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject { put("operationId", operationId) }
+        val r = request("plugins/cancelOperation", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/uninstall — 卸载插件。官方 zcodePluginsUninstallParamsSchema：
+     * `{workspace, pluginId?, pluginName?, marketplace?, removeCache?}`（id/name 至少
+     * 给一个）。返回 `{removedPlugin?, diagnostics}`。
+     */
+    fun uninstallPlugin(
+        workspacePath: String,
+        pluginId: String? = null,
+        pluginName: String? = null,
+        marketplace: String? = null,
+        removeCache: Boolean? = null,
+        timeoutMs: Long = 60000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            pluginId?.let { put("pluginId", it) }
+            pluginName?.let { put("pluginName", it) }
+            marketplace?.let { put("marketplace", it) }
+            removeCache?.let { put("removeCache", it) }
+        }
+        val r = request("plugins/uninstall", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/update — 更新插件。官方 zcodePluginsUpdateParamsSchema：`{workspace,
+     * pluginId?, marketplace?}`（两者都缺省 = 更新全部可更新插件）。返回与 install
+     * 同形（installedPlugins/diagnostics）。
+     */
+    fun updatePlugin(
+        workspacePath: String,
+        pluginId: String? = null,
+        marketplace: String? = null,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            pluginId?.let { put("pluginId", it) }
+            marketplace?.let { put("marketplace", it) }
+        }
+        val r = request("plugins/update", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/restoreBuiltin — 恢复被卸载的内置插件。`{workspace, pluginId}` →
+     * `{pluginId, diagnostics}`（zcodePluginsRestoreBuiltinResultSchema）。
+     */
+    fun restoreBuiltinPlugin(workspacePath: String, pluginId: String, timeoutMs: Long = 60000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginId", pluginId)
+        }
+        val r = request("plugins/restoreBuiltin", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/configure — 写插件配置项。
+     *
+     * 官方 zcodePluginsConfigureParamsSchema：`{workspace, pluginId, options,
+     * clearOptionKeys?, scope?, dryRun?}`——options 为 plugin.json 声明的配置键值
+     * 对象（zcodePluginOptionValueSchema：string|number|boolean），clearOptionKeys
+     * 显式清除键。返回 `{pluginId, diagnostics}`。
+     */
+    fun configurePlugin(
+        workspacePath: String,
+        pluginId: String,
+        options: JsonObject,
+        clearOptionKeys: List<String>? = null,
+        scope: String? = null,
+        dryRun: Boolean? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginId", pluginId)
+            put("options", options)
+            clearOptionKeys?.takeIf { it.isNotEmpty() }?.let { put("clearOptionKeys", JsonArray(it.map { v -> JsonPrimitive(v) })) }
+            scope?.let { put("scope", it) }
+            dryRun?.let { put("dryRun", it) }
+        }
+        val r = request("plugins/configure", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/resetConfig — 重置插件配置为默认。`{workspace, pluginId, scope?}`；
+     * 返回与 [configurePlugin] 同形 `{pluginId, diagnostics}`。
+     */
+    fun resetPluginConfig(
+        workspacePath: String,
+        pluginId: String,
+        scope: String? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginId", pluginId)
+            scope?.let { put("scope", it) }
+        }
+        val r = request("plugins/resetConfig", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/validate — 校验插件来源（安装前预检）。
+     *
+     * 官方 zcodePluginsValidateParamsSchema：`{workspace, pluginName?, marketplace?,
+     * source?}`。返回 `{ok, diagnostics, compatibility:{runnable, diagnosticOnly,
+     * unsupported}}`（zcodePluginsValidateResultSchema）——compatibility 分桶是
+     * "能装但不一定能跑"的展示依据。未安装候选可能临时 clone → 单发长超时。
+     */
+    fun validatePlugin(
+        workspacePath: String,
+        pluginName: String? = null,
+        marketplace: String? = null,
+        source: String? = null,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            pluginName?.let { put("pluginName", it) }
+            marketplace?.let { put("marketplace", it) }
+            source?.let { put("source", it) }
+        }
+        val r = request("plugins/validate", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * plugins/describe — 单插件组件目录（详情页「名称+描述」枚举）。
+     *
+     * 官方 zcodePluginsDescribeParamsSchema：`{workspace, pluginName, marketplace}`。
+     * 返回 `{components:[...], diagnostics?, metadata?}`——已安装读本地缓存，未安装
+     * 候选按需临时 clone 后枚举再清理 → 单发长超时。
+     */
+    fun describePlugin(
+        workspacePath: String,
+        pluginName: String,
+        marketplace: String,
+        timeoutMs: Long = 120000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("pluginName", pluginName)
+            put("marketplace", marketplace)
+        }
+        val r = request("plugins/describe", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * skills/referenceCatalog — 技能对话引用目录（Composer Picker 数据面，替代纯磁盘扫描）。
+     *
+     * 官方 zcodeSkillsReferenceCatalogParamsSchema：`{workspace, sessionId?}`；带
+     * sessionId 读会话首帧冻结的发现结果（authority="session"），未知会话 fail-closed。
+     * 返回 `{authority:"session"|"workspace", skills:[{id,name,description,path,scope:
+     * "workspace"|"user"|"plugin", enabled:true, pluginName?}]}`。
+     */
+    fun skillsReferenceCatalog(
+        workspacePath: String,
+        sessionId: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            sessionId?.let { put("sessionId", it) }
+        }
+        val r = requestWithRetry("skills/referenceCatalog", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * session/compact — 触发上下文压缩（长会话刚需，与 [contextUsage] 展示配套）。
+     *
+     * 官方 zcodeSessionCompactParamsSchema：`{sessionId, inputId?, instructions?,
+     * expectedRevision?}`。返回 `{response, snapshot, compact?{state:"accepted"|
+     * "already_running", inputId?, operationId?}}`——压缩回合异步执行，RPC 受理即返；
+     * state=already_running 幂等无需重发。v4 等价路径是 v4/command {type:"compact"}
+     * （信封与 [stopForegroundViaV4] 同构，本方法走 legacy 词）。非幂等 → 单发。
+     */
+    fun compactSession(
+        sessionId: String,
+        instructions: String? = null,
+        inputId: String? = null,
+        expectedRevision: Long? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            instructions?.takeIf { it.isNotBlank() }?.let { put("instructions", it) }
+            inputId?.let { put("inputId", it) }
+            expectedRevision?.let { put("expectedRevision", it) }
+        }
+        val r = request("session/compact", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/usage/stats — 应用级用量统计（**官方接替者**：旧 usage/stats 已标 @deprecated
+     * "随旧词整体删除"，官方 host 消费已清零改走本词；对拍表 §四.2 断供风险点的正解）。
+     *
+     * 官方 v4UsageStatsParamsSchema：`{range, timeZone?}`——range 入参与旧词同形
+     * （APP_USAGE_RANGES：all|7d|30d），结果 = AppUsageSnapshot（与旧词同形，消费者
+     * 语义不变）。只读幂等 → 走重试。
+     */
+    fun usageStatsViaV4(range: String, timeZone: String? = null, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("range", range)
+            timeZone?.let { put("timeZone", it) }
+        }
+        val r = requestWithRetry("v4/usage/stats", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/conversation/usage — 会话级 token 用量（**官方接替者**：旧 session/usage 已标
+     * @deprecated，字段与旧 result 同形，旧 schema 随词一起删除）。
+     *
+     * 官方 v4ConversationUsageParamsSchema：`{sessionId}`。返回 `{sessionId,
+     * totalTokens, inputTokens, outputTokens, reasoningTokens, cacheCreationTokens,
+     * cacheReadTokens, modelRequestCount, modelErrorCount, inputBaselineBySource}`——
+     * 与 [usage] 的旧返回逐字段同形，调用方可直接平移。只读幂等 → 走重试。
+     */
+    fun conversationUsageViaV4(sessionId: String, timeoutMs: Long = 5000): JsonObject {
+        val params = buildJsonObject { put("sessionId", sessionId) }
+        val r = requestWithRetry("v4/conversation/usage", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    // ── 已保存工作流（saved workflows，P2 DWF 中枢管理面；官方 bootstrap/src/
+    //    zcode-protocol/saved-workflows.ts + index.ts zcodeWorkflows*Schema）──
+
+    /**
+     * workflows/list — 已保存工作流清单（每次调用现扫目录，无挂载快照）。
+     *
+     * 官方 zcodeWorkflowsListParamsSchema：`{workspace, scope?}`——scope 缺省
+     * "project"（`<cwd>/.zcode/workflows/`）；"global" 改扫本机 `~/.zcode/workflows/`
+     * （workspace 仍必填但只作载体）。返回 `{workflows:[{name,description,whenToUse?,
+     * args?,scope,path}], invalid:[{path,reason}], dir}`——dir 是扫过的目录（不存在
+     * 也返回），GUI 文件监听靠它 watch。
+     */
+    fun listWorkflows(
+        workspacePath: String,
+        scope: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            scope?.let { put("scope", it) }
+        }
+        val r = requestWithRetry("workflows/list", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workflows/get — 读单个工作流全文。
+     *
+     * 官方 zcodeWorkflowsGetParamsSchema：`{workspace, name, scope?}`。返回判别联合：
+     * 成功 `{ok:true, name, path, scope, meta:{description, whenToUse?, args?}, script}`
+     * （script = frontmatter 之后的逐字节本体）；失败 `{ok:false, reason:"invalid_name"|
+     * "not_found"|"parse_error"|"read_error", detail?}`——失败不是 JSON-RPC error，
+     * 调用方按 result.ok 分流。
+     */
+    fun getWorkflow(workspacePath: String, name: String, scope: String? = null, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("name", name)
+            scope?.let { put("scope", it) }
+        }
+        val r = requestWithRetry("workflows/get", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workflows/updateMeta — 改写工作流 frontmatter（meta 整体替换）。
+     *
+     * 官方 zcodeWorkflowsUpdateMetaParamsSchema：`{workspace, name, meta, scope?}`；
+     * meta = zcodeSavedWorkflowMetaSchema：`{description(必填非空), whenToUse?,
+     * args?:{<参数名>:{type:"string"|"number"|"boolean"|"json", description?,
+     * required?, default?}}}`。返回 `{ok:true, path}` 或失败联合（同 [getWorkflow]）。
+     * 变更类 → 单发。
+     */
+    fun updateWorkflowMeta(
+        workspacePath: String,
+        name: String,
+        meta: JsonObject,
+        scope: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("name", name)
+            put("meta", meta)
+            scope?.let { put("scope", it) }
+        }
+        val r = request("workflows/updateMeta", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workflows/delete — 删除工作流文件。`{workspace, name, scope?}`；返回
+     * `{ok:true, path}` 或失败联合（同 [getWorkflow]）。不可逆 → 单发。
+     */
+    fun deleteWorkflow(workspacePath: String, name: String, scope: String? = null, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("name", name)
+            scope?.let { put("scope", it) }
+        }
+        val r = request("workflows/delete", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workflows/runs — 工作流运行历史（journal 直读，重启后仍可见）。
+     *
+     * 官方 zcodeWorkflowsRunsParamsSchema：`{workspace, name?, limit(必填 1..50),
+     * scope?}`——name 缺省 = 本项目全部 run；scope="global" 跨 cwd 取该名字的运行
+     * 历史（结果行带 cwd 供标项目）。返回 `{runs:[{runId,name?,status:"pending"|
+     * "running"|"completed"|"errored"|"stopped", stopReason?, createdAt, updatedAt,
+     * spentTokens, parentSessionId?, toolCallId?, args?, cwd?, artifacts?}], truncated?}`
+     * ——truncated=true 才在场（还有更多 run 未进本页）。
+     */
+    fun workflowRuns(
+        workspacePath: String,
+        name: String? = null,
+        limit: Int = 50,
+        scope: String? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            name?.let { put("name", it) }
+            put("limit", limit)
+            scope?.let { put("scope", it) }
+        }
+        val r = requestWithRetry("workflows/runs", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workflows/move — 全局工作流搬回项目（只此一向：项目→全局是模型的概括动作，
+     * 无对应协议）。`{workspace, name}`；成功 `{ok:true, from, to}`，失败
+     * `{ok:false, reason:"invalid_name"|"not_found"|"target_exists"|"read_error"|
+     * "write_error", path?, detail?}`（move 不覆盖，目标已存在即 target_exists 拒绝）。
+     */
+    fun moveWorkflowToProject(workspacePath: String, name: String, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("name", name)
+        }
+        val r = request("workflows/move", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    // ── DWF run 的 v4 查询族（官方 transport.ts：只读、无状态、超时重发安全，
+    //    刻意不是 v4 command；读 journal 与 conversation log 无关，无陈旧读防护）──
+
+    /**
+     * v4/conversation/workflowRunEvents — run 事件日志分页（详情页审计面）。
+     *
+     * 官方 v4ConversationWorkflowRunEventsParamsSchema：`{sessionId, runId,
+     * afterSequence?, limit?(≤500)}`——cursor 是 journal sequence（单调追加永不
+     * 失效），在 workflowRuns 的 lastEventSequence 抬升时重取。返回 `{events:[
+     * {sequence, type, payload, truncated?}], hasMore}`。
+     */
+    fun workflowRunEventsViaV4(
+        sessionId: String,
+        runId: String,
+        afterSequence: Long? = null,
+        limit: Int? = null,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            put("runId", runId)
+            afterSequence?.let { put("afterSequence", it) }
+            limit?.let { put("limit", it) }
+        }
+        val r = requestWithRetry("v4/conversation/workflowRunEvents", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/conversation/workflowRuns — 会话内 dwf run 枚举（journal-backed，重启后
+     * cold 恢复面；workflowRuns 投影是 memory-only，重启即空——工具卡 join 与 Resume
+     * 按钮的可用性只能从这查）。
+     *
+     * 官方 v4ConversationWorkflowRunsParamsSchema：`{sessionId, limit?(≤64)}`。返回
+     * `{runs:[{runId, toolCallId?, label?, updatedAt?, status, stopReason?,
+     * resumedFrom?, supersededBy?, failureCode?, failureMessage?, resumable}]}`——
+     * resumable 由 CLI 按 resume 门算好，UI 不得自行推导。
+     */
+    fun workflowRunsViaV4(sessionId: String, limit: Int? = null, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            limit?.let { put("limit", it) }
+        }
+        val r = requestWithRetry("v4/conversation/workflowRuns", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/conversation/workflowRunArtifacts — run 用户面产物清单（全部版本元数据；
+     * 字节/条目经 workflowRunArtifactData/Read 按需取，本封装未含）。
+     *
+     * 官方 v4ConversationWorkflowRunArtifactsParamsSchema：`{sessionId, runId}`。
+     * 返回 `{artifacts:[{id, kind:"file"|"markdown"|"chart"|"table"|"metrics"|"board",
+     * title?, version, versions:[...], itemCount, primary?}]}`。
+     */
+    fun workflowRunArtifactsViaV4(sessionId: String, runId: String, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            put("runId", runId)
+        }
+        val r = requestWithRetry("v4/conversation/workflowRunArtifacts", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/command {type:"cancelBackgroundWork"} — 取消后台工作（DWF run / 后台 bash
+     * 的统一停止面，workId ≡ runId ≡ taskId）。payload `{workId}`；不在
+     * COMMANDS_REQUIRING_BASE_REVISION 集合 → 信封不带 baseRevision（免 CAS）。
+     *
+     * 拒绝语义（官方 BACKGROUND_WORK_CANCEL_REJECTED_FAULT_PREFIX）：任务不存在/
+     * 已终结/类型不支持时以 fault.command.backgroundWorkCancelRejected.<reason> 回
+     * ACK（不是 JSON-RPC error）——调用方按 result.faultCode 分流提示。官方命令集
+     * **无 interruptWorkflowRun 一词**（对拍勘误）：打断/恢复 run 的准确词即本方法与
+     * [resumeWorkflowRunViaV4]。
+     */
+    fun cancelBackgroundWorkViaV4(sessionId: String, workId: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject {
+            put("commandId", "cbw-${java.util.UUID.randomUUID()}")
+            put("clientId", "zcode-idea-plugin")
+            put("sessionId", sessionId)
+            put("type", "cancelBackgroundWork")
+            put("payload", buildJsonObject { put("workId", workId) })
+            put("issuedAt", System.currentTimeMillis())
+            put("connectionId", "zcode-idea-plugin")
+            put("clientMode", "desktop-continuous")
+        }
+        val r = request("v4/command", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/command {type:"resumeWorkflowRun"} — 恢复已取消/被进程死亡打断的 dwf run
+     * （cancelBackgroundWork 的逆操作；workId ≡ runId）。payload `{workId, name?}`——
+     * name 可选，喂恢复完成通知的主题；不带 baseRevision（免 CAS，假失败只会误伤）。
+     *
+     * 拒绝以 fault.command.workflowRunResumeRejected.<reason> 回 ACK（not_found /
+     * not_resumable / superseded / already_running / script_missing / script_mismatch /
+     * compile_failed）；可恢复集判定用 [workflowRunsViaV4] 的 resumable 字段。
+     */
+    fun resumeWorkflowRunViaV4(
+        sessionId: String,
+        workId: String,
+        name: String? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("commandId", "rwr-${java.util.UUID.randomUUID()}")
+            put("clientId", "zcode-idea-plugin")
+            put("sessionId", sessionId)
+            put("type", "resumeWorkflowRun")
+            put("payload", buildJsonObject {
+                put("workId", workId)
+                name?.let { put("name", it) }
+            })
+            put("issuedAt", System.currentTimeMillis())
+            put("connectionId", "zcode-idea-plugin")
+            put("clientMode", "desktop-continuous")
+        }
+        val r = request("v4/command", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    // ============ 对拍收尾（0.3.8 W4-A：⬜ 未封装清零——v3 残余 11 词 + v4 attachment 事务族）============
+    //
+    // 承接 Wave2-A 批量薄封装约定：参数/返回字段名与官方 schema 逐字对齐（strict zod，
+    // 多余字段 -32603 拒收，本节不发明字段），返回统一透传 result JsonObject；只读幂等走
+    // requestWithRetry×2，变更类一律单发。官方宿主专属词（provider/updateAccountConfig、
+    // interaction/requestOfficialMcpAuthHeaders）**不封装**：语义绑定官方账号/凭据体系，
+    // 第三方宿主无对应物，硬接只会得到空结果或错误（对拍表 §1.2/§三 已注明）。
+
+    /**
+     * session/fork — 会话分叉（legacy 词，**官方标 @deprecated**：host 客户端方法已删，
+     * 仅 wire 兼容保留——CLI 侧 op 仍活，服务 v4 forkSessionAtMessage 钩子）。
+     *
+     * 官方 zcodeSessionForkParamsSchema：`{sessionId, target?, expectedRevision?}`；
+     * target 判别联合四形态：{kind:"turn",turnIndex} | {kind:"message",messageId} |
+     * {kind:"checkpoint",checkpointId} | {kind:"latestCheckpoint"}（缺省即 latestCheckpoint，
+     * 传 null 等价缺省）。返回 zcodeSessionForkResultSchema：`{forkedSessionId,
+     * parentSessionId?, targetMessageId?, targetCheckpointId?, response, snapshot}`。
+     *
+     * 产品链路**不走本词**：zcgui 分叉入口用 [forkAssistantViaV4]（v4 forkAssistant，
+     * 零工作区文件操作）；legacy 路径带 checkpoint 工作区恢复副作用。本封装仅补齐协议面
+     * （诊断/极端兜底）。变更类且副作用重 → 单发。
+     */
+    fun forkSession(
+        sessionId: String,
+        target: JsonObject? = null,
+        expectedRevision: Long? = null,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("sessionId", sessionId)
+            target?.let { put("target", it) }
+            expectedRevision?.let { put("expectedRevision", it) }
+        }
+        val r = request("session/fork", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * session/debug — 会话级诊断快照（官方内部诊断面：模型请求轮次/网络事件/缓存命中）。
+     *
+     * 官方 sessionDebugParamsSchema：`{sessionId}`。返回 sessionDebugSnapshotSchema：
+     * `{sessionId, rounds:[{eventKey,requestId,requestIndex,recordedAt,usage{...},hitRate,
+     * generationDurationMs,tokensPerSecond}], networkEntries:[{...模型请求 started/
+     * completed/failed/retry_scheduled/stream_stalled 事件，含 request/responseHeaders}],
+     * cache:{hitRateRequestCount,totalInputTokens,totalCacheReadTokens,hitRate}|null}`
+     * （CLI 侧有界化：rounds≤200、networkEntries≤100）。只读 → 走重试。
+     */
+    fun debugSession(sessionId: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject { put("sessionId", sessionId) }
+        val r = requestWithRetry("session/debug", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/cancelGenerateText — 取消进行中的文本生成（[generateText] 的 op 配对件：
+     * 现状生成中无法取消只能等超时）。注意官方 generateText 的 operationId 是可选字段，
+     * zcgui 现有 [generateText] 未下发——接入时须在生成发起侧同步携带 operationId 才可
+     * 配对取消（空 op 配对件单独调用无意义）。
+     *
+     * 官方 zcodeWorkspaceCancelGenerateTextParamsSchema：`{operationId}`。返回
+     * `{operationId, cancelled}`（cancelled=false = 已完成/未知 op，不可取消）。
+     */
+    fun cancelGenerateText(operationId: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject { put("operationId", operationId) }
+        val r = request("workspace/cancelGenerateText", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/readPresentation — workspace 投影一次读（官方 GUI 打开 workspace 时的
+     * 轻量首读：权限档位 + slash 命令目录；**对拍勘误**：返回不含模型目录/providers）。
+     *
+     * 官方 zcodeWorkspaceReadPresentationParamsSchema：`{workspace}`。返回
+     * zcodeWorkspacePresentationSchema：`{workspace, mode, slashCommands:[{name,description,
+     * inputHint?,source?}]}`。只读 → 走重试。
+     */
+    fun readWorkspacePresentation(workspacePath: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject { put("workspace", workspaceRefJson(workspacePath)) }
+        val r = requestWithRetry("workspace/readPresentation", params, timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/updateInteractionPreferences — 交互偏好写（对应 config interaction 键族）。
+     *
+     * 官方 zcodeWorkspaceUpdateInteractionPreferencesParamsSchema：`{workspace,
+     * preferences:{askUserQuestionAutoResolutionEnabled}}`。返回 `{workspace,
+     * askUserQuestionAutoResolutionEnabled, snoozedInteractionCount}`（snoozed 计数供
+     * UI 提示遗留挂起交互）。变更类 → 单发。
+     */
+    fun updateInteractionPreferences(
+        workspacePath: String,
+        askUserQuestionAutoResolutionEnabled: Boolean,
+        timeoutMs: Long = 10000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("preferences", buildJsonObject {
+                put("askUserQuestionAutoResolutionEnabled", askUserQuestionAutoResolutionEnabled)
+            })
+        }
+        val r = request("workspace/updateInteractionPreferences", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/updateModelIoPreferences — 模型 IO 偏好写（full retention 开关）。
+     *
+     * 官方 zcodeWorkspaceUpdateModelIoPreferencesParamsSchema：`{workspace,
+     * preferences:{fullRetentionEnabled}}`。返回 `{workspace, fullRetentionEnabled,
+     * updatedSessionCount}`（updatedSessionCount = 偏好回写波及的活跃会话数）。
+     * 变更类 → 单发。
+     */
+    fun updateModelIoPreferences(
+        workspacePath: String,
+        fullRetentionEnabled: Boolean,
+        timeoutMs: Long = 10000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("preferences", buildJsonObject { put("fullRetentionEnabled", fullRetentionEnabled) })
+        }
+        val r = request("workspace/updateModelIoPreferences", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/updateOffPeakToolPolicy — off-peak 工具面灰度门禁同步（P1 off-peak 配套：
+     * agent 就绪时宿主把 workspace 级门禁事实下发给 CLI，legacy create/resume 与 v4 冷
+     * 恢复统一读取）。旧 CLI 无此词回 -32601 → 调用方降级忽略（官方 host 同款容错）。
+     *
+     * 官方 zcodeWorkspaceUpdateOffPeakToolPolicyParamsSchema：`{workspace, enabled}`。
+     * 返回 `{workspace, enabled}`。变更类 → 单发。
+     */
+    fun updateOffPeakToolPolicy(workspacePath: String, enabled: Boolean, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("enabled", enabled)
+        }
+        val r = request("workspace/updateOffPeakToolPolicy", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * workspace/updateDynamicWorkflowPolicy — DWF 工具面灰度门禁同步（P2 配套；与
+     * [updateOffPeakToolPolicy] 同一 host→CLI 同步模式，旧 CLI -32601 同样降级忽略）。
+     *
+     * 官方 zcodeWorkspaceUpdateDynamicWorkflowPolicyParamsSchema：`{workspace, enabled}`。
+     * 返回 `{workspace, enabled}`。变更类 → 单发。
+     */
+    fun updateDynamicWorkflowPolicy(workspacePath: String, enabled: Boolean, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            put("enabled", enabled)
+        }
+        val r = request("workspace/updateDynamicWorkflowPolicy", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * provider/testModelConnectivity — 模型连通性测试（设置页"测试连接"的协议面，取代
+     * 手工发消息验证 provider 配置是否可用）。
+     *
+     * 官方 zcodeProviderTestModelConnectivityParamsSchema：`{workspace, selection}`；
+     * 成功返回 `{success:true}`——失败不走 result，直接以 JSON-RPC error 返回（经
+     * [requireOk] 抛 ZCodeProtocolException，message 携后端原文）。模型字段按代分支
+     * （NEW=selection 走 [modelSelectionJson]；OLD=modelRef 裸引用，同 [generateText]）。
+     */
+    fun testModelConnectivity(workspacePath: String, providerId: String, modelId: String, timeoutMs: Long = 60000): JsonObject {
+        val params = buildJsonObject {
+            put("workspace", workspaceRefJson(workspacePath))
+            if (generation == ProtocolGeneration.NEW) {
+                put("selection", modelSelectionJson(providerId, modelId))
+            } else {
+                put("modelRef", buildJsonObject {
+                    put("providerId", providerId)
+                    put("modelId", modelId)
+                })
+            }
+        }
+        val r = request("provider/testModelConnectivity", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * process/childProcesses — MCP 子进程清单（pid + 归属回报；僵尸子树事后诊断面——
+     * AGENTS.md 僵尸代理事故的可观测入口。CLI 侧纯内存无 I/O，采样在宿主完成）。
+     *
+     * 官方 zcodeProcessChildProcessesParamsSchema：`{}`。返回
+     * zcodeProcessChildProcessesResultSchema：`{processes:[{pid, serverName, mcpSource:
+     * "builtin"|"plugin"|"custom", pluginName?}]}`（≤10000；pluginName = 插件归属名，
+     * custom 无）。只读 → 走重试。
+     */
+    fun childProcesses(timeoutMs: Long = 10000): JsonObject {
+        val r = requestWithRetry("process/childProcesses", JsonObject(emptyMap()), timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * runtime/capabilities — CLI 运行时能力探测（**对拍勘误**：方向是宿主→CLI 请求、
+     * CLI 应答自身运行时能力，非"宿主能力上报"——宿主能力上报走 v4 hello 的
+     * capabilities 位。官方宿主接入 independentPlanState 前用它 fail-fast）。
+     *
+     * 官方 params `{}`，结果 zcodeRuntimeCapabilitiesSchema：`{independentPlanState?}`
+     * ——字段**可缺席**（旧 CLI/旧语义），调用方必须按 === true 判断，缺席视为不支持。
+     * 只读幂等 → 走重试。
+     */
+    fun runtimeCapabilities(timeoutMs: Long = 10000): JsonObject {
+        val r = requestWithRetry("runtime/capabilities", JsonObject(emptyMap()), timeoutMs, maxAttempts = 2, backoffMs = longArrayOf(500))
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    // ── v4 attachment 事务族（官方 transport.ts V4_METHODS 的 attachmentBegin/Chunk/
+    //    Commit/Abort；协议禁止 full-data RPC——v4AttachmentPutParamsSchema 仅 renderer
+    //    内部形状，绝不作为 production method 上 wire）──
+
+    /**
+     * v4/attachment/begin — 大附件分块上传事务开启（第一阶段）。
+     *
+     * 官方 v4AttachmentBeginParamsSchema：`{connectionId, uploadId, sessionId, fileName,
+     * mime, totalBytes, totalChunks, checksum}`——connectionId 本封装取 [v4ConnectionId]
+     * （与 v4 订阅族同源）；uploadId 客户端自选（正则 `^[A-Za-z0-9][A-Za-z0-9._:-]*$`、
+     * ≤128 字符，是事务的幂等续传键）；fileName 禁 CR/LF（≤255）；totalBytes ≤ 20MiB、
+     * totalChunks ≤ 64，且两者**同零同非零**（零字节上传必须声明零块）；checksum =
+     * `sha256:` + 64 位小写十六进制（**整个附件解码后字节**的摘要，commit 时校验）。
+     *
+     * 返回按 state 判别：`{uploadId, state:"staging", nextChunkIndex}`（正常，从
+     * nextChunkIndex 起发块）或 `{uploadId, state:"committed", nextChunkIndex, ref}`
+     * （幂等重入：同 uploadId 已提交过直接回 committed+ref，免重传）。
+     *
+     * 事务接入方式：begin → 按 nextChunkIndex 逐块 [attachmentChunkViaV4]（dataBase64
+     * 解码后 ≤512KiB/块）→ 全部送达后 [attachmentCommitViaV4] 回 `{ref}`；任一步失败
+     * [attachmentAbortViaV4] 释放暂存（暂存块服务端 TTL 5min 自动回收兜底）。或直接用
+     * 驱动好的 [uploadAttachmentViaV4]。
+     */
+    fun attachmentBeginViaV4(
+        uploadId: String,
+        sessionId: String,
+        fileName: String,
+        mime: String,
+        totalBytes: Long,
+        totalChunks: Int,
+        checksum: String,
+        timeoutMs: Long = 15000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("connectionId", v4ConnectionId)
+            put("uploadId", uploadId)
+            put("sessionId", sessionId)
+            put("fileName", fileName)
+            put("mime", mime)
+            put("totalBytes", totalBytes)
+            put("totalChunks", totalChunks)
+            put("checksum", checksum)
+        }
+        val r = request("v4/attachment/begin", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/attachment/chunk — 分块上行（第二阶段，循环调用）。
+     *
+     * 官方 v4AttachmentChunkParamsSchema：`{connectionId, uploadId, sessionId, chunkIndex,
+     * dataBase64}`——chunkIndex 从 0 起；begin/chunk 应答的 nextChunkIndex 给出续传
+     * 起点（断点续传=从该值继续，不必重发已收块）；dataBase64 是标准 base64（不带
+     * data: 前缀），**解码后** ≤512KiB（PROTOCOL_V4_LIMITS.attachmentChunkMaxBytes）。
+     * 返回 `{uploadId, nextChunkIndex}`。块按 chunkIndex 键控；本封装单发不自动重试
+     * （重发同块由服务端按 index 幂等吸收，超时重试交给上层）。
+     */
+    fun attachmentChunkViaV4(
+        uploadId: String,
+        sessionId: String,
+        chunkIndex: Int,
+        dataBase64: String,
+        timeoutMs: Long = 30000,
+    ): JsonObject {
+        val params = buildJsonObject {
+            put("connectionId", v4ConnectionId)
+            put("uploadId", uploadId)
+            put("sessionId", sessionId)
+            put("chunkIndex", chunkIndex)
+            put("dataBase64", dataBase64)
+        }
+        val r = request("v4/attachment/chunk", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/attachment/commit — 事务提交（第三阶段）。
+     *
+     * 官方 v4AttachmentCommitParamsSchema：`{connectionId, uploadId, sessionId}`。CLI
+     * 校验已收块数与 begin 声明一致、拼接字节的 sha256 与 checksum 一致，返回
+     * `{ref}`（attachmentRef——可作 session/send attachments 数组的引用 / v4 sendText
+     * 的附件引用）；不一致以 JSON-RPC error 拒绝。
+     */
+    fun attachmentCommitViaV4(uploadId: String, sessionId: String, timeoutMs: Long = 15000): JsonObject {
+        val params = buildJsonObject {
+            put("connectionId", v4ConnectionId)
+            put("uploadId", uploadId)
+            put("sessionId", sessionId)
+        }
+        val r = request("v4/attachment/commit", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4/attachment/abort — 事务中止（释放服务端暂存块）。
+     *
+     * 官方 v4AttachmentAbortParamsSchema：`{connectionId, uploadId, sessionId}`，返回
+     * `{}`。语义 best-effort：上层失败路径调用时对本方法的异常自行吞掉即可（暂存块
+     * 有 5min TTL 自动回收兜底，见 [uploadAttachmentViaV4] 的 abort 处理）。
+     */
+    fun attachmentAbortViaV4(uploadId: String, sessionId: String, timeoutMs: Long = 10000): JsonObject {
+        val params = buildJsonObject {
+            put("connectionId", v4ConnectionId)
+            put("uploadId", uploadId)
+            put("sessionId", sessionId)
+        }
+        val r = request("v4/attachment/abort", params, timeoutMs)
+        requireOk(r)
+        return r["result"]?.jsonObject ?: JsonObject(emptyMap())
+    }
+
+    /**
+     * v4 attachment 事务驱动（begin → chunk 循环 → commit 一条龙，[attachmentBeginViaV4]
+     * KDoc 所述接入方式的落地实现）。
+     *
+     * 边界与策略：总字节 ≤20MiB、块解码后 ≤512KiB、块数 ≤64（官方 PROTOCOL_V4_LIMITS
+     * 镜像常量 [ATTACHMENT_MAX_BYTES]/[ATTACHMENT_CHUNK_MAX_BYTES]/
+     * [ATTACHMENT_UPLOAD_MAX_CHUNKS]；20MiB 均分 512KiB = 40 块 < 64，正常切法不触顶，
+     * 超限入口即抛 IllegalArgumentException）；零字节附件合法（零块直提 commit）；
+     * checksum = sha256:hex(全量字节) 自算；begin 幂等重入（state=committed 直接返 ref）；
+     * chunk 从 begin 应答的 nextChunkIndex 续传；任一步失败 best-effort abort 后原样抛出。
+     *
+     * @return attachmentRef 字符串（喂给 session/send attachments / v4 sendText 附件引用）
+     */
+    fun uploadAttachmentViaV4(
+        sessionId: String,
+        fileName: String,
+        mime: String,
+        bytes: ByteArray,
+        chunkBytes: Int = ATTACHMENT_CHUNK_MAX_BYTES,
+        timeoutMs: Long = 30000,
+    ): String {
+        require(bytes.size <= ATTACHMENT_MAX_BYTES) {
+            "附件超上限：${bytes.size} > ${ATTACHMENT_MAX_BYTES}（官方 attachmentMaxBytes）"
+        }
+        require(chunkBytes in 1..ATTACHMENT_CHUNK_MAX_BYTES) { "分块大小须在 1..${ATTACHMENT_CHUNK_MAX_BYTES}" }
+        val totalChunks = if (bytes.isEmpty()) 0 else (bytes.size + chunkBytes - 1) / chunkBytes
+        require(totalChunks <= ATTACHMENT_UPLOAD_MAX_CHUNKS) {
+            "分块数超上限：$totalChunks > ${ATTACHMENT_UPLOAD_MAX_CHUNKS}（官方 attachmentUploadMaxChunks）"
+        }
+        val uploadId = "att-${java.util.UUID.randomUUID()}"
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val checksum = "sha256:" + digest.joinToString("") { "%02x".format(it) }
+        try {
+            val begin = attachmentBeginViaV4(uploadId, sessionId, fileName, mime, bytes.size.toLong(), totalChunks, checksum, timeoutMs)
+            val committedRef = begin["ref"]?.jsonPrimitive?.contentOrNull
+            if (begin["state"]?.jsonPrimitive?.contentOrNull == "committed" && committedRef != null) return committedRef
+            var next = begin["nextChunkIndex"]?.jsonPrimitive?.intOrNull ?: 0
+            val encoder = java.util.Base64.getEncoder()
+            while (next < totalChunks) {
+                val from = next * chunkBytes
+                val to = minOf(from + chunkBytes, bytes.size)
+                val chunk = encoder.encodeToString(bytes.copyOfRange(from, to))
+                val ack = attachmentChunkViaV4(uploadId, sessionId, next, chunk, timeoutMs)
+                val acked = ack["nextChunkIndex"]?.jsonPrimitive?.intOrNull ?: (next + 1)
+                if (acked <= next) throw ZCodeProtocolException("v4 attachment chunk 应答 nextChunkIndex 未推进: $acked")
+                next = acked
+            }
+            val commit = attachmentCommitViaV4(uploadId, sessionId, timeoutMs)
+            return commit["ref"]?.jsonPrimitive?.contentOrNull
+                ?: throw ZCodeProtocolException("v4 attachment commit 应答缺 ref")
+        } catch (e: Exception) {
+            // best-effort abort：释放服务端暂存；失败只记日志（TTL 5min 兜底），原异常照抛
+            runCatching { attachmentAbortViaV4(uploadId, sessionId, timeoutMs = 5000) }
+                .onFailure {
+                    println("[ZCodeProtocolClient] v4 attachment abort 失败（TTL 兜底回收）: uploadId=$uploadId, ${it.message}")
+                }
+            throw e
+        }
     }
 
     /** session/usage — 用量查询（累计 token 统计，读类幂等 → 走重试）*/

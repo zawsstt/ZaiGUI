@@ -4,6 +4,7 @@
 >
 > **基准版本**：ZCode CLI 0.16.5（2026-08-28 构建），部分条目附 0.16.1（2026-08-09 构建）对照；§9 为新版换代 CLI（桌面客户端 3.12.3 灰度，2026-09-16 构建）相对差异——**注意 `--version` 仍报 0.16.5，版本号不可用于区分新旧代**。
 > **使用情况**：表中「ZC-GUI」列表示 [ZC-GUI](https://github.com/csuftt/zcode-jetbrains-plugin) JetBrains 插件（v0.3.1 开发中快照）对该 API 的使用状态——✅ 使用中 / ⬜ 未使用。供同样基于 app-server 做集成的开发者参考。
+> **官方对拍**：ZCode 官方已开源协议契约（方法表真源 `zcodeProtocolMethods` 74 词 + `V4_METHODS` 31 词），逐方法对拍与状态分类见 [protocol-alignment.md](protocol-alignment.md)（vendored 方法表：`protocol-client/src/main/resources/zcode/protocol-methods.json`）；本文条目与其冲突时以对拍文档为准。
 
 ## 1. 概述
 

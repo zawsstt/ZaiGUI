@@ -23,6 +23,58 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "0.4.0",
+    "date": "2026-09-24",
+    "zh": {
+      "sections": [
+        {
+          "title": "新增（官方开源能力融合）",
+          "items": [
+            "**插件市场面板**：浏览、安装、更新、启停 ZCode CLI 插件，与 MCP 面板同款体验。",
+            "**hooks 管理与信任审核**：设置页按 7 类事件管理 hooks；工作区首次使用需人工审核授信（fail-closed，绝不默认放行），hook 运行过程在会话内可视化。",
+            "**后台任务统一面板**：后台 bash、工作流运行、子代理、监控任务一族聚合展示，可统一取消。",
+            "**off-peak 闲时队列宿主化**：承接 CLI 的闲时任务反向请求，队列创建与执行状态可视。",
+            "**动态工作流（DWF）**：运行时间线（可分页回看、可恢复中断的 run）；保存的工作流支持查看（脚本 + Mermaid 图）、改描述、删除、移入项目；创建与修订工作流走专门审批视图（脚本预览，不提供「总是允许」记忆），运行中提问转人工处理。",
+            "**权限应答增强**：放行范围细分一次 / 本会话 / 本项目三档，拒绝可附理由，对齐官方应答语义。",
+            "**高级设置页**：20 项官方配置键（权限、并发、功能开关等）白名单读写。",
+            "**agents 设置官方语义对齐**：用户 / 项目双 scope、保留名校验、项目级剥权说明、全字段编辑，禁用与模型覆盖状态与官方 GUI 双向兼容。",
+            "**协议面对拍官方开源真源**：与官方开源协议面 105 个方法全量对拍，勘误旧逆向文档；补齐 `session/events` 断线补发，长会话断线重连不再丢事件。"
+          ]
+        },
+        {
+          "title": "变更",
+          "items": [
+            "**品牌独立为 ZaiGUI**：基于 zcgui（csuftt，MIT）的私人增强版，以独立插件身份上架 Marketplace，插件 id 更换为 `com.zaigui.ideaplugin`，可与原插件并存安装（升级前请先卸载旧版 ZC GUI，避免双插件同时驱动会话）。"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Added (official open-source capability fusion)",
+          "items": [
+            "**Plugin marketplace panel**: browse, install, update, and toggle ZCode CLI plugins, in the same style as the MCP panel.",
+            "**Hooks management & trust review**: manage hooks by 7 event groups in settings; first use in a workspace requires manual trust review (fail-closed, never auto-allowed), and hook runs are visualized in the session.",
+            "**Unified background-task panel**: background bash, workflow runs, subagents, and monitor tasks aggregated into one panel with unified cancel.",
+            "**Hosted off-peak queue**: hosts the CLI's off-peak reverse requests; queue creation and execution status are visible.",
+            "**Dynamic workflows (DWF)**: run timeline with paged history and resumable runs; saved workflows can be viewed (script + Mermaid diagram), re-described, deleted, or moved into the project; creating/amending workflows goes through a dedicated approval view (script preview, no \"always allow\" memory), and in-run questions escalate to the user.",
+            "**Enhanced permission responses**: the allow scope is refined into once / session / project, with an optional deny reason, aligned with the official response semantics.",
+            "**Advanced settings page**: whitelisted read/write of 20 official config keys (permissions, concurrency, feature flags, etc.).",
+            "**Agents settings aligned with official semantics**: user/project dual scope, reserved-name validation, project-scope permission stripping notes, full-field editing, and two-way compatibility of disable/model-override state with the official GUI.",
+            "**Protocol face cross-checked against the official open-source source of truth**: all 105 protocol methods cross-checked (with corrections to the old reverse-engineered docs), plus `session/events` replay after disconnects so long sessions no longer lose events on reconnect."
+          ]
+        },
+        {
+          "title": "Changed",
+          "items": [
+            "**Rebranded as an independent plugin, ZaiGUI**: a personal enhanced edition based on zcgui (csuftt, MIT), published on the Marketplace under a new plugin id `com.zaigui.ideaplugin`; it can coexist with the original plugin (uninstall the old ZC GUI before upgrading to avoid both plugins driving sessions at the same time)."
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "0.3.7",
     "date": "2026-09-19",
     "zh": {

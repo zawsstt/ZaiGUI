@@ -120,7 +120,7 @@
     "jumpAria": "Jump to this message"
   },
   "welcome": {
-    "version": "ZCode version",
+    "version": "ZaiGUI version",
     "sendMsg": "Send a message to ZCode"
   },
   "compaction": {
@@ -136,7 +136,28 @@
     "goalNotSatisfied": "Goal not met, continuing",
     "goalIteration": "Iteration {{iteration}}",
     "forked": "Forked from parent session",
-    "forkFrom": "Forked from parent session (…{{id}})"
+    "forkFrom": "Forked from parent session (…{{id}})",
+    "hookRun": "Hook run",
+    "hookProgress": "Running",
+    "hookBlocked": "Blocked",
+    "hookFailed": "Failed",
+    "hookCompleted": "Done",
+    "workspaceHookReview": "Workspace hooks pending trust review",
+    "workspaceHookReviewHint": "These hooks will not run until trusted (review UI arrives in a later release)",
+    "reviewPending": "{{count}} pending trust",
+    "permissionUpdate": "Permission",
+    "permissionAllowed": "Allowed",
+    "permissionDenied": "Denied",
+    "permissionEscalate": "Escalated",
+    "permissionModify": "Modified & allowed",
+    "permissionResolved": "Resolved",
+    "permissionPending": "Awaiting approval",
+    "queueAutoDrainOn": "Input queue auto-drain enabled",
+    "queueAutoDrainOff": "Input queue auto-drain disabled (server-held queue inputs stay held)",
+    "reviewCta": "Review",
+    "reviewTrusted": "Trusted",
+    "reviewDenied": "Denied",
+    "reviewNoPath": "Event carries no full payload; cannot grant"
   },
   "goal": {
     "status": {
@@ -174,5 +195,83 @@
     "confirmTitle": "Fork a new session from this reply?",
     "confirmMessage": "History is kept up to this reply (inclusive); the original session stays untouched.",
     "confirmOk": "Fork"
+  },
+  "bgTasks": {
+    "title": "Background Tasks",
+    "close": "Close",
+    "refresh": "Refresh",
+    "loading": "Loading background tasks…",
+    "empty": "No background tasks",
+    "emptyHint": "Background bash, workflow and agent tasks aggregate here",
+    "groupRunning": "Running",
+    "groupEnded": "Finished",
+    "loadFailed": "Failed to load background tasks: {{error}}",
+    "cancel": "Cancel task",
+    "cancelFailed": "Failed to cancel background task",
+    "gotoSession": "Go to owning session",
+    "kinds": {
+      "agent": "Agent",
+      "bash": "Command",
+      "workflow": "Workflow",
+      "dynamic_workflow": "Dynamic workflow",
+      "monitor_mcp": "MCP monitor"
+    },
+    "status": {
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed"
+    }
+  },
+  "hookTrust": {
+    "title": "Workspace Hooks Trust Review",
+    "close": "Close",
+    "warn": "This workspace declares hooks (arbitrary command execution). Review each command before trusting; denying keeps the hooks unexecuted with no other impact",
+    "workspace": "Workspace",
+    "summary": "Summary",
+    "summaryValue": "{{hooks}} hooks · {{events}} events · {{pending}} pending trust",
+    "sourceFiles": "Source files",
+    "hooksSection": "Hooks to review ({{count}})",
+    "noItems": "Event carries no hook details (older CLI); see Settings → Hooks",
+    "allow": "Trust and allow",
+    "deny": "Deny",
+    "allowHint": "Trusted hooks run as configured (revocable anytime)",
+    "denyHint": "Keeps them unexecuted (fail-closed, safe default)",
+    "grantFailed": "Failed to submit trust review, please retry",
+    "matcher": "Matcher",
+    "entryDisabled": "This entry is disabled by itself"
+  },
+  "dwfRuns": {
+    "title": "Dynamic Workflows",
+    "close": "Close",
+    "refresh": "Refresh",
+    "loading": "Loading workflow runs…",
+    "empty": "No workflow runs in this session",
+    "emptyHint": "Tasks started with a workflow (/workflow or an explicit request) appear here",
+    "queryFailed": "Failed to load workflow runs",
+    "loadingEvents": "Loading events…",
+    "noEvents": "No events for this run",
+    "eventsFailed": "Failed to load events",
+    "loadMore": "Load more",
+    "eventsEnd": "Reached the earliest events",
+    "resumable": "Resumable",
+    "resume": "Resume",
+    "resuming": "Resuming…",
+    "resumeTitle": "Resume this run: finished steps replay from cache, unfinished ones re-dispatch",
+    "resumeOk": "Resume submitted",
+    "resumeFailed": "Resume failed",
+    "status": {
+      "running": "Running",
+      "completed": "Completed",
+      "errored": "Errored",
+      "stopped": "Stopped",
+      "pending": "Pending"
+    },
+    "stopReason": {
+      "user": "Stopped by user",
+      "model": "Stopped by model",
+      "provider": "Provider stop",
+      "interrupted": "Interrupted",
+      "superseded": "Superseded"
+    }
   }
 }

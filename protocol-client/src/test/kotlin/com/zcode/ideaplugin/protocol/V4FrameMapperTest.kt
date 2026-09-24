@@ -182,8 +182,9 @@ class V4FrameMapperTest {
 
     // ============ snapshot 快照回放（订阅 initial / online 重同步）============
 
-    /** 构造一帧 snapshot（外壳按 2026-08-31 diag-v4-snapshot-rows.py 抓包形状） */
-    private fun snapshotFrame(vararg rows: JsonObject, toSeq: Long = 20): JsonObject = buildJsonObject {
+    /** 构造一帧 snapshot（外壳按 2026-08-31 diag-v4-snapshot-rows.py 抓包形状；
+     *  extraSnapshotState 为快照 A 区附加状态键（queue/pendingInteractions 等）） */
+    private fun snapshotFrame(vararg rows: JsonObject, toSeq: Long = 20, extraSnapshotState: JsonObject = JsonObject(emptyMap())): JsonObject = buildJsonObject {
         put("topic", "conversation/$sid")
         put("subscriptionId", "sub-test-1")
         put("sentAt", 1788148526100L)
@@ -193,6 +194,7 @@ class V4FrameMapperTest {
             put("kind", "snapshot")
             put("snapshot", buildJsonObject {
                 put("rows", buildJsonObject { put("window", JsonArray(rows.toList())) })
+                extraSnapshotState.forEach { (k, v) -> put(k, v) }
             })
         })
     }
@@ -407,5 +409,192 @@ class V4FrameMapperTest {
         val out = mapper.mapFrame("sess_x", frame)
         println("RAW-OUT: " + out.map { it.type + "/" + it.payload["messageId"] })
         assertEquals(1, out.count { it.type == "turn.started" })
+    }
+
+    // ============ hooks / 审核 / 队列投影（0.3.8 Wave2-A 补洞）============
+
+    /** hookInvocation 行构造（官方 hookInvocationRowSchema 抓包形状） */
+    private fun hookInvocationRow(rowId: Int, state: String, vararg executions: JsonObject) = buildJsonObject {
+        put("rowId", rowId); put("kind", "hookInvocation"); put("turnId", "msg_turn_1")
+        put("hookInvocationId", "hinv_1"); put("hookEventName", "PreToolUse")
+        put("hookCount", executions.size); put("state", state)
+        put("startedAt", 1788148526000L)
+        if (state != "running") put("endedAt", 1788148527000L)
+        put("executions", JsonArray(executions.toList()))
+    }
+
+    private fun hookExec(
+        hookRunId: String,
+        state: String,
+        didExecute: Boolean = true,
+        outcome: String? = null,
+        blockReason: String? = null,
+        displayName: String = "lint-check",
+        sourceKind: String = "project",
+        toolName: String? = "Write",
+    ) = buildJsonObject {
+        put("hookRunId", hookRunId); put("hookIndex", 0); put("didExecute", didExecute)
+        put("state", state); outcome?.let { put("outcome", it) }
+        blockReason?.let { put("blockReason", it) }
+        put("startedAt", 1788148526000L); put("endedAt", 1788148526500L); put("durationMs", 500)
+        put("displayName", displayName); put("sourceKind", sourceKind)
+        toolName?.let { put("toolName", it) }
+    }
+
+    @Test
+    fun `hookInvocation 行映射 hook_run 全阶段与去重`() {
+        // 帧1：一次 PreToolUse 触发两 hook——一个执行中、一个被 admission 拦截
+        val f1 = mapper.mapFrame(sid, frame(
+            appended(hookInvocationRow(6, "running",
+                hookExec("hr_1", "running"),
+                hookExec("hr_2", "completed", didExecute = false, blockReason = "untrusted hook"),
+            )),
+        ))
+        assertEquals(listOf("hook_run_started", "hook_run_blocked"), f1.map { it.type },
+            "didExecute=false = admission-only blocked")
+        assertEquals("hr_1", f1[0].payload["hookRunId"]?.jsonPrimitive?.content)
+        assertEquals("hinv_1", f1[0].payload["hookInvocationId"]?.jsonPrimitive?.content)
+        assertEquals("PreToolUse", f1[0].payload["hookEventName"]?.jsonPrimitive?.content)
+        assertEquals("untrusted hook", f1[1].payload["blockReason"]?.jsonPrimitive?.content)
+        assertEquals("lint-check", f1[1].payload["descriptor"]?.jsonObject?.get("statusMessage")?.jsonPrimitive?.content)
+        assertEquals(0, f1.count { it.type == "turn.started" }, "hook 事件不触发迟到订阅自愈合成")
+
+        // 帧2：整行 upsert 到终态——执行中的 hook 完成、被拦的保持 blocked（阶段未变不重发）
+        val f2 = mapper.mapFrame(sid, frame(
+            upserted(hookInvocationRow(6, "completed",
+                hookExec("hr_1", "completed", outcome = "success"),
+                hookExec("hr_2", "completed", didExecute = false, blockReason = "untrusted hook"),
+            )),
+        ))
+        assertEquals(listOf("hook_run_completed"), f2.map { it.type }, "阶段未变的 execution 不重复合成")
+
+        // 帧3：失败终态（outcome=timed_out → failed）携带 errorMessage
+        val f3 = mapper.mapFrame(sid, frame(
+            upserted(hookInvocationRow(6, "failed",
+                hookExec("hr_1", "failed", blockReason = "timeout after 5000ms"),
+            )),
+        ))
+        assertEquals(listOf("hook_run_failed"), f3.map { it.type })
+        assertEquals("timeout after 5000ms", f3[0].payload["errorMessage"]?.jsonPrimitive?.content)
+
+        // 帧4：完全相同的行再 upsert → 零事件（全去重）
+        val f4 = mapper.mapFrame(sid, frame(
+            upserted(hookInvocationRow(6, "failed",
+                hookExec("hr_1", "failed", blockReason = "timeout after 5000ms"),
+            )),
+        ))
+        assertTrue(f4.isEmpty(), "同阶段重发去重: " + f4.map { it.type })
+    }
+
+    @Test
+    fun `state updated 映射 queue_auto_drain 与 hook 审核事件`() {
+        fun stateUpdated(patch: JsonObject) = buildJsonObject {
+            put("op", "state.updated"); put("patch", patch)
+        }
+
+        // autoDrain 变化 → queue_auto_drain_changed；同值重发去重
+        val f1 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("queue", buildJsonObject { put("autoDrain", false) })
+        })))
+        assertEquals(listOf("queue_auto_drain_changed"), f1.map { it.type })
+        assertEquals(false, f1[0].payload["autoDrain"]?.jsonPrimitive?.booleanOrNull)
+
+        val f2 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("queue", buildJsonObject { put("autoDrain", false) })
+        })))
+        assertTrue(f2.isEmpty(), "autoDrain 同值不重发")
+
+        // 新 workspaceHookReview 交互 → workspace_hook_review_requested（request = payload 全文）
+        val reviewInteraction = buildJsonObject {
+            put("interactionId", "ix_1"); put("kind", "workspaceHookReview")
+            put("payload", buildJsonObject {
+                put("kind", "workspaceHookReview"); put("reviewFlowId", "rf_1")
+                put("workspaceLabel", "foxland/zcode"); put("bundleDigest", "a".repeat(64))
+                put("summary", buildJsonObject { put("pendingCount", 2); put("hookCount", 3); put("eventCount", 2) })
+            })
+        }
+        val f3 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("pendingInteractions", JsonArray(listOf(reviewInteraction)))
+        })))
+        assertEquals(listOf("workspace_hook_review_requested"), f3.map { it.type })
+        assertEquals("rf_1", f3[0].payload["request"]?.jsonObject?.get("reviewFlowId")?.jsonPrimitive?.content)
+
+        // 同 interactionId 重发 → 去重；非 workspaceHookReview 交互不映射
+        val f4 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("pendingInteractions", JsonArray(listOf(
+                reviewInteraction,
+                buildJsonObject {
+                    put("interactionId", "ix_perm"); put("kind", "permission")
+                    put("payload", buildJsonObject { put("kind", "permission"); put("toolCallId", "c1") })
+                },
+            )))
+        })))
+        assertTrue(f4.isEmpty(), "同 id 去重 + permission 类交互不映射: " + f4.map { it.type })
+
+        // workspaceHookAdmission pendingCount 变化 → workspace_hook_admission_updated
+        val f5 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("workspaceHookAdmission", buildJsonObject {
+                put("pendingCount", 2); put("bundleDigest", "a".repeat(64)); put("workspaceIdentity", "foxland")
+            })
+        })))
+        assertEquals(listOf("workspace_hook_admission_updated"), f5.map { it.type })
+        assertEquals(2L, f5[0].payload["pendingCount"]?.jsonPrimitive?.longOrNull)
+        val f6 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("workspaceHookAdmission", buildJsonObject { put("pendingCount", 2); put("bundleDigest", "a".repeat(64)) })
+        })))
+        assertTrue(f6.isEmpty(), "pendingCount 同值不重发")
+
+        // 复合 patch 一帧多事件（autoDrain 翻 true + 新审核交互 + admission 涨）
+        val f7 = mapper.mapFrame(sid, frame(stateUpdated(buildJsonObject {
+            put("queue", buildJsonObject { put("autoDrain", true) })
+            put("pendingInteractions", JsonArray(listOf(
+                buildJsonObject {
+                    put("interactionId", "ix_2"); put("kind", "workspaceHookReview")
+                    put("payload", buildJsonObject { put("kind", "workspaceHookReview"); put("reviewFlowId", "rf_2") })
+                },
+            )))
+            put("workspaceHookAdmission", buildJsonObject { put("pendingCount", 3); put("bundleDigest", "b".repeat(64)) })
+        })))
+        assertEquals(
+            listOf("queue_auto_drain_changed", "workspace_hook_review_requested", "workspace_hook_admission_updated"),
+            f7.map { it.type },
+        )
+    }
+
+    @Test
+    fun `snapshot 种状态基线且不回放 requested 与 autoDrain`() {
+        // 快照携带 queue.autoDrain=false + 一条 pending 的 workspaceHookReview 交互 +
+        // 一行 hookInvocation（终态）——快照本身只允许出 hook_run 提示（按 hookRunId
+        // 幂等）与既有回放，不出 queue/hook 审核的"变化"事件
+        val out = mapper.mapFrame(sid, snapshotFrame(
+            turnHeader(1, "running"),
+            hookInvocationRow(6, "completed",
+                hookExec("hr_s1", "completed", outcome = "success"),
+            ),
+            extraSnapshotState = buildJsonObject {
+                put("queue", buildJsonObject { put("autoDrain", false); put("items", JsonArray(emptyList())) })
+                put("pendingInteractions", JsonArray(listOf(buildJsonObject {
+                    put("interactionId", "ix_snap"); put("kind", "workspaceHookReview")
+                    put("payload", buildJsonObject { put("kind", "workspaceHookReview"); put("reviewFlowId", "rf_snap") })
+                })))
+                put("workspaceHookAdmission", buildJsonObject { put("pendingCount", 1); put("bundleDigest", "a".repeat(64)) })
+            },
+        ))
+        assertTrue(out.none { it.type == "queue_auto_drain_changed" || it.type == "workspace_hook_review_requested" },
+            "快照不回放变化事件: " + out.map { it.type })
+        assertEquals(1, out.count { it.type == "hook_run_completed" }, "快照 hook 行按终态回放提示")
+
+        // 种过基线后：同值 autoDrain / 同 id 交互不产事件；翻值/新 id 才产
+        val f1 = mapper.mapFrame(sid, frame(buildJsonObject {
+            put("op", "state.updated"); put("patch", buildJsonObject {
+                put("queue", buildJsonObject { put("autoDrain", false) })
+                put("pendingInteractions", JsonArray(listOf(buildJsonObject {
+                    put("interactionId", "ix_snap"); put("kind", "workspaceHookReview")
+                    put("payload", buildJsonObject { put("kind", "workspaceHookReview"); put("reviewFlowId", "rf_snap") })
+                })))
+                put("workspaceHookAdmission", buildJsonObject { put("pendingCount", 1); put("bundleDigest", "a".repeat(64)) })
+            })
+        }))
+        assertTrue(f1.isEmpty(), "快照基线吃掉首个同值 delta: " + f1.map { it.type })
     }
 }

@@ -57,7 +57,9 @@
     "steerNowShort": "Steer",
     "steerDisabled": "A message is already steering — wait for it to land",
     "imageOnly": "(image)",
-    "imageBadge": "{{count}} image(s)"
+    "imageBadge": "{{count}} image(s)",
+    "autoDrainHeld": "Auto-drain is off: queued inputs on the server stay held",
+    "autoDrainHeldTip": "Official v4 input control: while queue autoDrain is off, pending inputs in the server queue are not drained automatically; re-enable to drain"
   },
   "pasted": {
     "clickToPreview": "Click to preview full content",

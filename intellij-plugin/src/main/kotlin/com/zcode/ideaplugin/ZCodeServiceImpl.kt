@@ -182,6 +182,9 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
          *  防迟到的旧回合终止事件误杀同会话新回合刚弹出的审批窗。null=服务端未带
          *  （异常形态），匹配时保守按会话处理 */
         val turnId: String? = null,
+        /** 权限审批的原始 tool input（Wave2-C：project scope 的 ruleContent 提取用）；
+         *  askUser/ExitPlanMode 路径为 null */
+        val permInput: JsonElement? = null,
     )
 
     /** 族应答缓存条目：permission 请求已给服务端的最终应答（用户选择/超时 deny）*/
@@ -361,6 +364,17 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                 }
                 automationHandlerRegistered = true
                 log.info("[automation] host handler registered (automation/create|update|list|delete|checkTaskBinding)")
+            }
+            // 后台任务统一面板（Wave2-C）：background_task_* 事件聚合进注册表。
+            // 每个新 client 挂一次（旧 client 的监听器随实例消亡），注册表本身幂等
+            c.addGlobalEventListener { event ->
+                com.zcode.ideaplugin.ui.BackgroundTaskRegistry.getInstance(project).onEvent(event)
+            }
+            // off-peak 宿主化（Wave2-C）：OffPeak 工具的宿主落点，调度由
+            // ZCodeOffPeakService 承载（挂钩点已由主控补入 protocol-client）
+            c.offPeakRequestHandler = { method, params ->
+                com.zcode.ideaplugin.ui.ZCodeOffPeakService.getInstance(project)
+                    .handleOffPeakRequest(method, params)
             }
         } catch (e: Exception) {
             log.warn("Protocol handler registration failed (will retry on next getClient): ${e.message}")
@@ -563,12 +577,19 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                 // 普通 AskUserQuestion：{op:"askUser", requestId, questions, toolName}
                 // （提问自动继续关闭时不推 deadlineMs——前端 DialogCountdown 对缺省不渲染倒计时）
                 val questions = params["questions"] ?: kotlinx.serialization.json.JsonArray(emptyList())
+                // DWF（Wave3-C）：ResolveWorkflowQuestion 形态（run 内 ask 转人工，官方标志
+                // 字段 question_id / qid 前缀 dwfq-，宽容三路判定见桥注释）附加
+                // workflowQuestion=true——webview 据此渲染工作流问题样式；数据面只标记，
+                // 应答构建不变（与权限审批的 noAlwaysAllow 同纪律）
+                val workflowQuestion = com.zcode.ideaplugin.ui.ZCodeDwfBridge
+                    .isWorkflowQuestionRequest(toolName, params)
                 val askMsg = buildJsonObject {
                     put("op", "askUser")
                     put("requestId", serverRequestId)
                     put("toolName", toolName)
                     put("questions", questions)
                     if (!askUserNoTimeout) put("deadlineMs", System.currentTimeMillis() + USER_INPUT_TIMEOUT_MS)
+                    if (workflowQuestion) put("workflowQuestion", true)
                 }
                 targetPanel.pushToWebview(askMsg)
                 log.info("[askUser] Pushed to frontend, waiting for user selection...")
@@ -624,6 +645,16 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
             }
         }
 
+        // 会话免确认短路（Wave2-C，scope=session 的宿主侧记忆）：同会话同工具已获
+        // 会话级授权的请求直接放行，不再弹窗。官方会话语义本由 broker 的
+        // sessionPermissionUpdates 承载，v3 反向 RPC 宿主侧无此通道，等价落在宿主内存
+        if (com.zcode.ideaplugin.ui.ZCodePermissionAnswer.SessionAllowMemory.isAllowed(
+                params["sessionId"]?.jsonPrimitive?.contentOrNull, toolName)
+        ) {
+            log.info("[permission] Session-scoped allow hit, auto-approving: $serverRequestId (tool=$toolName)")
+            return com.zcode.ideaplugin.ui.ZCodePermissionAnswer.sessionAllowedResult()
+        }
+
         val contentKey = "PERM|$toolName|${params["input"]?.toString() ?: ""}"
         val sessionId = params["sessionId"]?.jsonPrimitive?.contentOrNull
         // 回合归属取 params.turnId（服务端权威，与事件到达顺序无关）
@@ -648,7 +679,7 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
         val future: CompletableFuture<JsonObject>
         if (existing != null) {
             pendingUserInputs[serverRequestId] =
-                PendingUserInput(contentKey, existing.future, existing.targetPanel, existing.sessionId, existing.options, existing.familyId, existing.turnId)
+                PendingUserInput(contentKey, existing.future, existing.targetPanel, existing.sessionId, existing.options, existing.familyId, existing.turnId, existing.permInput)
             future = existing.future
             // 弹窗 id 保活：重发换新 id，但前端弹窗还记着旧 id——用户点击会应答到
             // 服务端已放弃的旧 id（迟到应答无效，实测第一次点击白点）。推轻量刷新
@@ -660,8 +691,16 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
             future = CompletableFuture()
             val options = params["options"] as? JsonArray ?: JsonArray(emptyList())
             pendingUserInputs[serverRequestId] =
-                PendingUserInput(contentKey, future, targetPanel, sessionId, options, familyId, currentTurn)
+                PendingUserInput(contentKey, future, targetPanel, sessionId, options, familyId, currentTurn, params["input"])
 
+            // DWF 审批特殊化（Wave3-C，数据面只标记）：CreateWorkflow/AmendWorkflow 在官方
+            // 均为 alwaysAsk + askOptions:{allowAlways:"session"}，legacy v3 wire 上经
+            // toLegacyPermissionOptionsPolicy 裁成 no-always-allow（options 只剩
+            // allow_once/deny）。附加 workflow 预览（从 input 宽容提取 title/description/
+            // mermaid/script）+ noAlwaysAllow=true——webview 据此渲染脚本预览并隐藏“记住”
+            // 选项；应答构建（buildPermissionResult）不变
+            val dwfApprovalExtras = com.zcode.ideaplugin.ui.ZCodeDwfBridge
+                .workflowApprovalExtras(toolName, params["input"])
             val askMsg = buildJsonObject {
                 put("op", "permissionRequest")
                 put("requestId", serverRequestId)
@@ -670,6 +709,9 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                 put("options", options)
                 params["input"]?.let { put("input", it) }
                 params["riskLevel"]?.jsonPrimitive?.contentOrNull?.let { put("riskLevel", it) }
+                dwfApprovalExtras?.forEach { entry ->
+                    put(entry.key, entry.value)
+                }
                 put("deadlineMs", System.currentTimeMillis() + USER_INPUT_TIMEOUT_MS)
             }
             targetPanel.pushToWebview(askMsg)
@@ -718,6 +760,8 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
         action: String,
         answer: JsonElement?,
         answers: JsonObject?,
+        scope: String?,
+        denyReason: String?,
     ): JsonObject {
         val pending = pendingUserInputs.remove(requestId)
             ?: return buildJsonObject {
@@ -728,13 +772,23 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
 
         // 权限审批请求（options 非 null）：应答 = 选中项 response（S2 schema 原样，
         // 见 buildPermissionResult），不走 AskUserQuestion/ExitPlanMode 的 action/content 形态。
+        // Wave2-C 增强：scope/denyReason 经 ZCodePermissionAnswer.apply 按官方
+        // permission-options.ts 落成（session=宿主侧记忆；project=持久 permissionUpdates；
+        // denyReason 进拒绝 reason）；两者均 null 时 apply 返回原应答，行为与旧版一致。
         // 应答记族缓存：服务端重发无上限，迟到重发直接回此应答（见 familyAnswers 注释）
         if (pending.options != null) {
-            val permResult = buildPermissionResult(pending.options, action, answer)
+            val toolName = pending.contentKey.removePrefix("PERM|").substringBefore('|')
+            val permResult = com.zcode.ideaplugin.ui.ZCodePermissionAnswer.apply(
+                buildPermissionResult(pending.options, action, answer),
+                scope, denyReason, toolName, pending.permInput,
+            )
+            if (scope == "session" && permResult["decision"]?.jsonPrimitive?.contentOrNull == "allow") {
+                com.zcode.ideaplugin.ui.ZCodePermissionAnswer.SessionAllowMemory.remember(pending.sessionId, toolName)
+            }
             pending.familyId?.let { rememberFamilyAnswer(it, permResult) }
             future.complete(permResult)
             cleanupPendingFor(future)
-            log.info("[permission] User answered, responding to server: decision=${permResult["decision"]}")
+            log.info("[permission] User answered, responding to server: decision=${permResult["decision"]} scope=${scope ?: "default"}")
             return buildJsonObject { put("op", "askUserAck"); put("requestId", requestId) }
         }
 

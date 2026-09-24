@@ -57,7 +57,9 @@
     "steerNowShort": "割り込み",
     "steerDisabled": "既に割り込み中のメッセージがあります。落ち着くまでお待ちください",
     "imageOnly": "（画像）",
-    "imageBadge": "画像 {{count}} 枚"
+    "imageBadge": "画像 {{count}} 枚",
+    "autoDrainHeld": "自動排出オフ：サーバー側キューの入力は保留されます",
+    "autoDrainHeldTip": "公式 v4 入力制御：queue autoDrain がオフの間、サーバーキューの保留入力は自動排出されません。再度有効化すると排出されます"
   },
   "pasted": {
     "clickToPreview": "クリックで全文をプレビュー",

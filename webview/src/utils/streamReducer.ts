@@ -7,7 +7,7 @@
  * 基于 2026-08-13 抓包确认的事件结构。
  */
 
-import type { ZCodeMessage, MessagePart, StreamEvent, StreamEventPayload, ToolPart, SubagentActivity, ToolUpdatedPayload, TurnFailedPayload } from '@/types/messages'
+import type { ZCodeMessage, MessagePart, StreamEvent, StreamEventPayload, ToolPart, SubagentActivity, ToolUpdatedPayload, TurnFailedPayload, TimelineNoticeItem, HookRunNoticeData, PermissionNoticeData, WorkspaceHookReviewItem, BackgroundTaskItem } from '@/types/messages'
 import { isAgentNotification, parseNotificationText } from './parseNotification'
 
 /**
@@ -804,4 +804,452 @@ export function appendSteerUserMessages(
       parts: e.text ? [{ type: 'text', text: e.text }] : [],
     }))
   return add.length > 0 ? [...messages, ...add] : messages
+}
+
+// ============ P0-2 官方轻量事件消费（hook_run_* / workspace_hook_review / permission_*）============
+// 官方 SessionEventType 里这几族事件经 session/event 到达（legacy 透传保 snake_case 名，
+// docs/zcode-appserver-protocol.md §6），此前在前端被默认丢弃。这里归约成本地
+// 时间线提示账本（TimelineNoticeItem[]，独立于 messages——回合结束全量重拉不会冲掉），
+// 渲染由 mergeTimelineNotices 合成 marker 消息走 TimelineSeparator 轻量卡。
+// 解析宽容：未知字段忽略、类型不符不崩（payload 形态以官方 contracts 源码为准）。
+
+/** 事件名归一：大小写 / 下划线 / 点差异收敛（hook_run_started ≡ hookRunStarted）*/
+function normalizeEventType(type: string): string {
+  return type.toLowerCase().replace(/[_.]/g, '')
+}
+
+const HOOK_RUN_PHASES = new Set(['started', 'progress', 'completed', 'failed', 'blocked'])
+
+/** 取安全字符串（undefined/非字符串归 undefined）*/
+function safeStr(v: unknown): string | undefined {
+  return typeof v === 'string' && v !== '' ? v : undefined
+}
+
+function safeNum(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
+}
+
+/** 解析 hook_run_* 载荷（官方 HookRunLifecyclePayload 展示子集，宽容）*/
+function parseHookRunData(
+  payload: StreamEventPayload,
+  phase: HookRunNoticeData['phase'],
+  timestamp: number,
+): HookRunNoticeData {
+  const p = (payload || {}) as Record<string, unknown>
+  // descriptor 是官方的 client-safe 元信息（HookExecutionDescriptor），可选在场
+  const desc = p.descriptor && typeof p.descriptor === 'object'
+    ? p.descriptor as Record<string, unknown>
+    : undefined
+  const hookName = safeStr(desc?.statusMessage) ?? safeStr(desc?.commandDisplay) ?? safeStr(p.hookSource)
+  return {
+    kind: 'hook_run',
+    phase,
+    hookRunId: safeStr(p.hookRunId),
+    hookEventName: safeStr(p.hookEventName),
+    hookName,
+    sourceKind: safeStr(desc?.sourceKind),
+    matcher: safeStr(p.matcher),
+    toolName: safeStr(p.toolName),
+    agentName: safeStr(p.agentName),
+    startedAt: safeNum(p.startedAt),
+    durationMs: safeNum(p.durationMs),
+    outputBytes: safeNum(p.outputBytes),
+    outcome: safeStr(p.outcome),
+    blockReason: safeStr(p.blockReason),
+    errorMessage: safeStr(p.errorMessage),
+    errorCode: safeStr(p.errorCode),
+    updatedAt: timestamp,
+  }
+}
+
+/** 提示账本按会话维护的上限（防长会话无界增长，旧的丢弃）*/
+const TIMELINE_NOTICE_CAP = 200
+
+function capNotices(items: TimelineNoticeItem[]): TimelineNoticeItem[] {
+  return items.length > TIMELINE_NOTICE_CAP ? items.slice(items.length - TIMELINE_NOTICE_CAP) : items
+}
+
+/** 事件是否属于 P0-2 轻量提示族（store 两路径共用分流判据）*/
+export function isTimelineNoticeEvent(type: string): boolean {
+  const n = normalizeEventType(type)
+  return n.startsWith('hookrun')
+    || n === 'workspacehookreviewrequested'
+    || n === 'permissionrequested'
+    || n === 'permissionresolved'
+    || n === 'permissiondenied'
+}
+
+/**
+ * 把一个 P0-2 事件归约进时间线提示账本（纯函数，不可变更新）。
+ * - hook_run_*：按 hookRunId 归并——started 建卡，progress/终态就地更新同一张卡
+ *   （缺 hookRunId 时按事件 seq 独立成卡，兜底不合并）
+ * - permission_*：requested 建卡，resolved/denied 按 toolCallId（兜底 requestId）
+ *   就地收口同一张卡（缺关联 id 时按事件 seq 幂等独立成卡）
+ * - 其余：按事件 seq 幂等追加（v4 快照回放/重订阅重放安全）
+ * 非本族事件原样返回入参（引用相等，调用方据此跳过）。
+ * 账本按会话维护，上限 200 条防长会话无界增长（旧的丢弃）。
+ */
+export function applyTimelineNoticeEvent(
+  items: TimelineNoticeItem[],
+  event: StreamEvent,
+): TimelineNoticeItem[] {
+  const n = normalizeEventType(event.type)
+  const sid = event.sessionId
+  const ts = event.timestamp
+
+  if (n.startsWith('hookrun')) {
+    const phaseSuffix = n.slice('hookrun'.length)
+    if (!HOOK_RUN_PHASES.has(phaseSuffix)) return items
+    const phase = phaseSuffix as HookRunNoticeData['phase']
+    const data = parseHookRunData(event.payload, phase, ts)
+    // hookRunId 在场：同一次运行的所有生命周期事件共用一卡（位置以 started 落点为准）
+    const key = data.hookRunId ? `tlnhook_${data.hookRunId}` : `tln_${n}_${event.seq}`
+    const idx = items.findIndex((it) => it.id === key)
+    if (idx >= 0) {
+      const prev = items[idx].notice as HookRunNoticeData
+      // 终态不回退：completed/blocked 之后迟到的 progress 事件不覆盖阶段（只刷新时间）
+      const terminal = prev.phase === 'completed' || prev.phase === 'failed' || prev.phase === 'blocked'
+      // 后到字段补齐语义：undefined 的键保留旧值（只覆盖有值键）
+      const overrides = Object.fromEntries(
+        Object.entries(data).filter(([k, v]) => v !== undefined && !(terminal && k === 'phase')),
+      ) as Partial<HookRunNoticeData>
+      const merged: HookRunNoticeData = { ...prev, ...overrides, updatedAt: ts }
+      const copy = [...items]
+      copy[idx] = { ...items[idx], notice: merged }
+      return copy
+    }
+    return capNotices([...items, {
+      id: key,
+      sessionID: sid,
+      createdAt: ts,
+      timelineType: 'hook_run',
+      notice: data,
+    }])
+  }
+
+  if (n === 'workspacehookreviewrequested') {
+    const key = `tln_${n}_${event.seq}`
+    if (items.some((it) => it.id === key)) return items
+    // 官方 WorkspaceHookReviewRequestedPayload = { request: WorkspaceHookReviewRequestPayload }
+    // （shared/zcode-protocol-v4 workspace-hook-review.ts：workspaceIdentity/sourceFiles/
+    //   summary/items 的完整明细，P1 审核对话数据源）
+    const p = (event.payload || {}) as Record<string, unknown>
+    const req = p.request && typeof p.request === 'object'
+      ? p.request as Record<string, unknown>
+      : p
+    const summary = req.summary && typeof req.summary === 'object'
+      ? req.summary as Record<string, unknown>
+      : undefined
+    const rawSourceFiles = Array.isArray(req.sourceFiles) ? req.sourceFiles : []
+    const sourceFiles = rawSourceFiles
+      .map((f) => {
+        if (typeof f === 'string') return f
+        const o = f as Record<string, unknown>
+        return safeStr(o.displayPath) ?? safeStr(o.path)
+      })
+      .filter((x): x is string => !!x)
+    const rawItems = Array.isArray(req.items) ? req.items : []
+    const reviewItems: WorkspaceHookReviewItem[] = []
+    for (const it of rawItems) {
+      if (!it || typeof it !== 'object') continue
+      const o = it as Record<string, unknown>
+      const reviewItemId = safeStr(o.reviewItemId)
+      const displayName = safeStr(o.displayName)
+      const displayCommand = safeStr(o.displayCommand)
+      if (!reviewItemId || !displayName || !displayCommand) continue
+      reviewItems.push({
+        reviewItemId,
+        event: safeStr(o.event) ?? 'PreToolUse',
+        matcher: safeStr(o.matcher),
+        type: safeStr(o.type) ?? 'command',
+        displayName,
+        displayCommand,
+        sourcePath: safeStr(o.sourcePath),
+        resolvedTimeoutMs: safeNum(o.resolvedTimeoutMs),
+        executionMode: safeStr(o.executionMode),
+        configuredEnabled: typeof o.configuredEnabled === 'boolean' ? o.configuredEnabled : undefined,
+      })
+    }
+    return capNotices([...items, {
+      id: key,
+      sessionID: sid,
+      createdAt: ts,
+      timelineType: 'workspace_hook_review',
+      notice: {
+        kind: 'workspace_hook_review',
+        workspaceLabel: safeStr(req.workspaceLabel),
+        workspacePath: safeStr(req.workspaceIdentity),
+        pendingCount: safeNum(summary?.pendingCount),
+        hookCount: safeNum(summary?.hookCount),
+        eventCount: safeNum(summary?.eventCount),
+        sourceFileCount: rawSourceFiles.length,
+        ...(sourceFiles.length > 0 ? { sourceFiles } : {}),
+        ...(reviewItems.length > 0 ? { items: reviewItems } : {}),
+        // 完整原始载荷留存（P1 契约：hooksTrustGrant 的 request 字段原样透传）
+        rawPayload: event.payload,
+      },
+    }])
+  }
+
+  if (n === 'permissionrequested' || n === 'permissionresolved' || n === 'permissiondenied') {
+    // 关联 id 在场：requested 与其后的 resolved/denied 合并一卡（卡位以 requested 落点为准）；
+    // 缺关联 id（畸形/老事件）按事件 seq 幂等独立成卡
+    const p = (event.payload || {}) as Record<string, unknown>
+    const corr = safeStr(p.toolCallId) ?? safeStr(p.requestId)
+    const key = corr ? `tlnperm_${corr}` : `tln_${n}_${event.seq}`
+    const phase: 'requested' | 'resolved' | 'denied' =
+      n === 'permissionrequested' ? 'requested' : n === 'permissiondenied' ? 'denied' : 'resolved'
+    const next: PermissionNoticeData = {
+      kind: 'permission',
+      phase,
+      toolCallId: safeStr(p.toolCallId),
+      requestId: safeStr(p.requestId),
+      decision: safeStr(p.decision),
+      denied: n === 'permissiondenied',
+      toolName: safeStr(p.toolName),
+      reason: safeStr(p.reason),
+      updatedAt: ts,
+    }
+    const idx = items.findIndex((it) => it.id === key)
+    if (idx >= 0) {
+      const prev = items[idx].notice as PermissionNoticeData
+      // 终态不回退：resolved/denied 之后迟到的 requested 事件不重置阶段与决定字段
+      const prevTerminal = prev.phase === 'resolved' || prev.phase === 'denied'
+      const regression = prevTerminal && phase === 'requested'
+      const overrides = Object.fromEntries(
+        Object.entries(next).filter(([k, v]) =>
+          v !== undefined
+          && !(prevTerminal && k === 'phase')
+          && !(regression && (k === 'denied' || k === 'decision' || k === 'reason')),
+        ),
+      ) as Partial<PermissionNoticeData>
+      const merged: PermissionNoticeData = { ...prev, ...overrides, updatedAt: ts }
+      const copy = [...items]
+      copy[idx] = { ...items[idx], notice: merged }
+      return copy
+    }
+    return capNotices([...items, {
+      id: key,
+      sessionID: sid,
+      createdAt: ts,
+      timelineType: 'permission',
+      notice: next,
+    }])
+  }
+
+  return items
+}
+
+/**
+ * queue_auto_drain_changed（官方 QueueAutoDrainChangedPayload = { autoDrain: boolean }）：
+ * 会话输入队列自动排流开关镜像。payload.autoDrain 非 boolean（畸形事件）返回 null 不动作。
+ */
+export function asQueueAutoDrainChange(event: StreamEvent): boolean | null {
+  if (normalizeEventType(event.type) !== 'queueautodrainchanged') return null
+  const p = (event.payload || {}) as Partial<{ autoDrain: unknown }>
+  return typeof p.autoDrain === 'boolean' ? p.autoDrain : null
+}
+
+// ============ P1-W2B 后台任务统一账本（background_task_* 事件增量归并）============
+// 官方 BackgroundTaskStarted/Updated/CompletedPayload（contracts session.events.ts）：
+// { taskId, toolCallId?, toolName?, taskKind?: 'bash'|'subagent'|'workflow', childSessionId?,
+//   status: running|completed|failed|timed_out|cancelled|spawn_error|lost, command?, description?,
+//   startedAt?, completedAt?, … }。事件用父会话 sessionId 转发——归并必须在 store 的
+// 会话过滤之前做（全局账本，面板跨会话可见）；快照（backgroundTasksSnapshot）是权威
+// 全量，事件增量只做实时补充，两者按 taskId 同构归并。
+
+/** 事件是否属于 background_task_* 族（store 分流判据）*/
+export function isBackgroundTaskEvent(type: string): boolean {
+  const n = normalizeEventType(type)
+  return n === 'backgroundtaskstarted' || n === 'backgroundtaskupdated' || n === 'backgroundtaskcompleted'
+}
+
+/** 面板账本上限（终态任务保底留痕，超限丢最旧的非 running 项）*/
+const BG_TASK_CAP = 100
+
+/** 官方 status → 面板三态 */
+function bgTaskUiStatus(status: string | undefined, isCompletedEvent: boolean): BackgroundTaskItem['status'] {
+  switch (status) {
+    case 'completed': return 'done'
+    case 'failed':
+    case 'timed_out':
+    case 'cancelled':
+    case 'spawn_error':
+    case 'lost':
+      return 'failed'
+    case 'running':
+      return 'running'
+    default:
+      // completed 事件无 status 视为完成（协议保证有，畸形兜底）
+      return isCompletedEvent ? 'done' : 'running'
+  }
+}
+
+/** taskKind/taskName → 面板 kind（subagent→agent；缺失按工具名启发式）*/
+function bgTaskKind(
+  taskKind: string | undefined,
+  toolName: string | undefined,
+  childSessionId: string | undefined,
+): BackgroundTaskItem['kind'] {
+  if (taskKind === 'subagent' || taskKind === 'agent') return 'agent'
+  if (taskKind === 'bash') return 'bash'
+  if (taskKind === 'workflow') return 'workflow'
+  if (taskKind === 'dynamic_workflow') return 'dynamic_workflow'
+  if (taskKind === 'monitor_mcp') return 'monitor_mcp'
+  const t = (toolName || '').toLowerCase()
+  if (t === 'agent' || t === 'task') return 'agent'
+  if (t === 'bash') return 'bash'
+  if (t === 'createworkflow') return 'workflow'
+  // 无 taskKind 的兜底：有子会话 id 大概率是子代理，其余按后台 bash 处理
+  return childSessionId ? 'agent' : 'bash'
+}
+
+/** 官方 startedAt（Date 序列化的 ISO 串或 epoch 毫秒）→ epoch 毫秒 */
+function bgTaskTime(v: unknown): number | undefined {
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string' && v !== '') {
+    const p = Date.parse(v)
+    return Number.isFinite(p) ? p : undefined
+  }
+  return undefined
+}
+
+/**
+ * 把一个 background_task_* 事件归并进统一账本（纯函数，不可变更新）。
+ * - 按 taskId 就地更新（后到字段补齐语义：undefined 保留旧值）
+ * - 终态不回退：done/failed 之后的 updated(running) 不翻转状态
+ * - 非本族事件 / 缺 taskId 的畸形事件原样返回入参（引用相等，调用方据此跳过）
+ * - tasks 为 null（面板未初始化）时首事件建账本
+ */
+export function applyBackgroundTaskEvent(
+  tasks: BackgroundTaskItem[] | null,
+  event: StreamEvent,
+): BackgroundTaskItem[] | null {
+  if (!isBackgroundTaskEvent(event.type)) return tasks
+  const p = (event.payload || {}) as Record<string, unknown>
+  const taskId = typeof p.taskId === 'string' && p.taskId !== '' ? p.taskId : undefined
+  if (!taskId) return tasks
+
+  const n = normalizeEventType(event.type)
+  const isCompleted = n === 'backgroundtaskcompleted'
+  const status = bgTaskUiStatus(
+    typeof p.status === 'string' ? p.status : undefined,
+    isCompleted,
+  )
+  const kind = bgTaskKind(
+    typeof p.taskKind === 'string' ? p.taskKind : undefined,
+    typeof p.toolName === 'string' ? p.toolName : undefined,
+    typeof p.childSessionId === 'string' ? p.childSessionId : undefined,
+  )
+  const toolName = typeof p.toolName === 'string' ? p.toolName : undefined
+  const description = typeof p.description === 'string' ? p.description : undefined
+  const command = typeof p.command === 'string' ? p.command : undefined
+  const title = description || command || toolName || taskId
+  const startedAt = bgTaskTime(p.startedAt)
+  const sessionId = typeof p.childSessionId === 'string' ? p.childSessionId : undefined
+  const statusDetail = typeof p.status === 'string' ? p.status : undefined
+
+  const list = tasks ?? []
+  const idx = list.findIndex((t) => t.taskId === taskId)
+  if (idx >= 0) {
+    const prev = list[idx]
+    // 终态不回退：completed/cancelled 等终态后迟到的 updated(running) 只刷新辅助字段
+    const prevTerminal = prev.status !== 'running'
+    const nextStatus = prevTerminal && status === 'running' ? prev.status : status
+    if (
+      nextStatus === prev.status
+      && title === prev.title
+      && kind === prev.kind
+      && startedAt === undefined
+      && sessionId === undefined
+      && statusDetail === undefined
+    ) {
+      return tasks
+    }
+    const merged: BackgroundTaskItem = {
+      ...prev,
+      title: description || command ? title : prev.title,
+      kind,
+      status: nextStatus,
+      ...(startedAt !== undefined && prev.startedAt === undefined ? { startedAt } : {}),
+      ...(sessionId && prev.sessionId === undefined ? { sessionId } : {}),
+      ...(statusDetail !== undefined ? { statusDetail } : {}),
+      updatedAt: event.timestamp,
+    }
+    const copy = [...list]
+    copy[idx] = merged
+    return copy
+  }
+
+  const next: BackgroundTaskItem = {
+    taskId,
+    kind,
+    title,
+    status,
+    ...(startedAt !== undefined ? { startedAt } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(statusDetail !== undefined ? { statusDetail } : {}),
+    updatedAt: event.timestamp,
+  }
+  const appended = [...list, next]
+  if (appended.length <= BG_TASK_CAP) return appended
+  // 超限：优先丢最旧的非 running 项；全是 running（极端）丢队首
+  const dropIdx = appended.findIndex((t) => t.status !== 'running')
+  return appended.filter((_, i) => i !== (dropIdx >= 0 ? dropIdx : 0))
+}
+
+/**
+ * 快照合并（backgroundTasksSnapshot 应答 → 账本）：快照条目权威（覆盖同 id 项）；
+ * 事件增量里快照缺失的条目保留（可能尚未被 Kotlin 聚合到），仍按上限裁剪。
+ */
+export function mergeBackgroundTaskSnapshot(
+  tasks: BackgroundTaskItem[] | null,
+  snapshot: BackgroundTaskItem[],
+): BackgroundTaskItem[] {
+  if (tasks === null) return snapshot.slice(0, BG_TASK_CAP)
+  const byId = new Map(snapshot.map((t) => [t.taskId, t]))
+  const merged = tasks.map((t) => byId.get(t.taskId) ?? t)
+  const known = new Set(merged.map((t) => t.taskId))
+  for (const s of snapshot) if (!known.has(s.taskId)) merged.push(s)
+  if (merged.length <= BG_TASK_CAP) return merged
+  // 超限裁剪：先丢非 running 的旧项，保 running
+  const running = merged.filter((t) => t.status === 'running')
+  const rest = merged.filter((t) => t.status !== 'running').slice(-(BG_TASK_CAP - running.length))
+  return [...rest, ...running]
+}
+
+/** 提示账本条目 → marker 消息（role=assistant + timeline part，TimelineSeparator 渲染）*/
+function noticeToMessage(it: TimelineNoticeItem): ZCodeMessage {
+  return {
+    info: { role: 'assistant', time: { created: it.createdAt }, id: it.id, sessionID: it.sessionID },
+    parts: [{ type: 'timeline', timelineType: it.timelineType, notice: it.notice }],
+  }
+}
+
+/**
+ * 把时间线提示账本按时刻合并进消息列表（渲染视图用，纯函数）。
+ * 通知 createdAt 早于（含等于）某消息时刻的插到它前面；晚于全部消息的收尾追加。
+ * 通知按 createdAt 稳定排序（事件到达序即时间序，此处兜底重放乱序）。
+ */
+export function mergeTimelineNotices(
+  messages: ZCodeMessage[],
+  notices: TimelineNoticeItem[],
+): ZCodeMessage[] {
+  if (notices.length === 0) return messages
+  const sorted = [...notices].sort((a, b) => a.createdAt - b.createdAt)
+  const out: ZCodeMessage[] = []
+  let i = 0
+  for (const m of messages) {
+    const created = m.info.time?.created ?? 0
+    while (i < sorted.length && sorted[i].createdAt <= created) {
+      out.push(noticeToMessage(sorted[i]))
+      i++
+    }
+    out.push(m)
+  }
+  while (i < sorted.length) {
+    out.push(noticeToMessage(sorted[i]))
+    i++
+  }
+  return out
 }

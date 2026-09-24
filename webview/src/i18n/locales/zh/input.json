@@ -57,7 +57,9 @@
     "steerNowShort": "引导",
     "steerDisabled": "已有消息在引导中，请等落位后再引导",
     "imageOnly": "（图片）",
-    "imageBadge": "{{count}} 张图片"
+    "imageBadge": "{{count}} 张图片",
+    "autoDrainHeld": "队列自动排流已关闭：服务端队列中的输入保持挂起",
+    "autoDrainHeldTip": "官方 v4 输入控制：queue autoDrain 关闭时，服务端队列中的待发送输入不会自动排空，需重新开启后排空"
   },
   "pasted": {
     "clickToPreview": "点击预览完整内容",

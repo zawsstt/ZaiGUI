@@ -23,11 +23,16 @@ import { SkillListView } from './SkillListView'
 import { McpListView } from './McpListView'
 import { ModelListView } from './ModelListView'
 import { BrowserSettingsView } from './BrowserSettingsView'
-import { AgentListView } from './AgentListView'
+import { AgentListViewV2 } from './AgentListViewV2'
+import { AdvancedSettingsView } from './AdvancedSettingsView'
+import { PluginMarketPanel } from './PluginMarketPanel'
+import { HooksPanel } from './HooksPanel'
+import { OffPeakPanel } from './OffPeakPanel'
+import { SavedWorkflowsPanel } from './SavedWorkflowsPanel'
 import { isInJcef } from '@/ipc/bridge'
 import '../styles/settings.less'
 
-type SettingsTab = 'basic' | 'models' | 'usage' | 'memory' | 'skills' | 'agents' | 'mcp' | 'browser' | 'other'
+type SettingsTab = 'basic' | 'models' | 'usage' | 'memory' | 'skills' | 'agents' | 'mcp' | 'market' | 'browser' | 'advanced' | 'hooks' | 'offpeak' | 'workflows' | 'other'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -41,7 +46,7 @@ export function SettingsView({ onBack }: Props) {
   // JCEF 内 hash 恒空不影响生产
   const hashTab = window.location.hash.replace('#', '').split('/')[0] as SettingsTab
   const initialTab: SettingsTab =
-    !isInJcef() && ['basic', 'models', 'usage', 'memory', 'skills', 'agents', 'mcp', 'browser', 'other'].includes(hashTab)
+    !isInJcef() && ['basic', 'models', 'usage', 'memory', 'skills', 'agents', 'mcp', 'market', 'browser', 'advanced', 'hooks', 'offpeak', 'workflows', 'other'].includes(hashTab)
       ? hashTab
       : 'basic'
   const [tab, setTab] = useState<SettingsTab>(initialTab)
@@ -65,7 +70,12 @@ export function SettingsView({ onBack }: Props) {
     { key: 'skills', icon: 'codicon-library' },
     { key: 'agents', icon: 'codicon-robot' },
     { key: 'mcp', icon: 'codicon-plug' },
+    { key: 'market', icon: 'codicon-extension' },
     { key: 'browser', icon: 'codicon-globe' },
+    { key: 'advanced', icon: 'codicon-gear' },
+    { key: 'hooks', icon: 'codicon-zap' },
+    { key: 'offpeak', icon: 'codicon-moon' },
+    { key: 'workflows', icon: 'codicon-repo-forked' },
     { key: 'other', icon: 'codicon-ellipsis' },
   ]
 
@@ -103,9 +113,14 @@ export function SettingsView({ onBack }: Props) {
           {tab === 'usage' && <UsageView />}
           {tab === 'memory' && <MemoryView />}
           {tab === 'skills' && <SkillListView />}
-          {tab === 'agents' && <AgentListView />}
+          {tab === 'agents' && <AgentListViewV2 />}
           {tab === 'mcp' && <McpListView />}
+          {tab === 'market' && <PluginMarketPanel />}
           {tab === 'browser' && <BrowserSettingsView />}
+          {tab === 'advanced' && <AdvancedSettingsView />}
+          {tab === 'hooks' && <HooksPanel />}
+          {tab === 'offpeak' && <OffPeakPanel />}
+          {tab === 'workflows' && <SavedWorkflowsPanel />}
           {tab === 'other' && <OtherSettingsView />}
         </main>
       </div>

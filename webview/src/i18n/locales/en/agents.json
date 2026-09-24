@@ -42,5 +42,36 @@
     "title": "Delete Subagent",
     "message": "Delete \"{{name}}\"? Its definition file will be removed and cannot be recovered.",
     "confirm": "Delete"
+  },
+  "agentsV2": {
+    "title": "Subagents",
+    "desc": "Definition files shared with the ZCode client (user ~/.zcode/agents, project .zcode/agents), aligned with official semantics: same-name overrides builtins, reserved-name warnings, shared enable state.",
+    "reloadHint": "Changes take effect in new sessions — no hot reload; running sessions keep the old definitions.",
+    "card": {
+      "builtin": "Built-in",
+      "reserved": "Reserved",
+      "reservedWarning": "Reserved name: this name matches a built-in subagent and overrides it (general-purpose / Explore are reserved by the official runtime)",
+      "noBody": "(body not returned)",
+      "fields": "Official fields",
+      "backgroundOn": "Background",
+      "enableTitle": "Click to disable",
+      "disableTitle": "Click to enable"
+    },
+    "edit": {
+      "maxTurns": "Max turns",
+      "maxTurnsInvalid": "Must be an integer ≥ 1",
+      "memory": "Memory scope",
+      "memoryInherit": "Unset",
+      "permissionMode": "Permission mode",
+      "permissionModeInherit": "Follow session",
+      "permissionModeStripped": "Not supported at project scope: the official loader strips permissionMode from project-scope agents",
+      "mcpServers": "MCP servers (comma separated)",
+      "skills": "Skills (comma separated)",
+      "background": "Run in background",
+      "backgroundHint": "Run as a background subagent",
+      "unsetPlaceholder": "Unset",
+      "listPlaceholder": "a, b, c"
+    },
+    "writeSanitized": "Stripped fields not written: {{keys}} (official sanitize semantics)"
   }
 }

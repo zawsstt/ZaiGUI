@@ -42,5 +42,36 @@
     "title": "サブエージェントを削除",
     "message": "「{{name}}」を削除しますか？定義ファイルは復元できません。",
     "confirm": "削除"
+  },
+  "agentsV2": {
+    "title": "サブエージェント",
+    "desc": "ZCode クライアントと定義ファイルを共有（ユーザー ~/.zcode/agents、プロジェクト .zcode/agents）。公式セマンティクス準拠：同名は内蔵を上書き、予約名警告、有効化状態は相互互換。",
+    "reloadHint": "変更は新しいセッションで有効になります——ホットリロードなし、実行中のセッションは旧定義を使用し続けます。",
+    "card": {
+      "builtin": "内蔵",
+      "reserved": "予約名",
+      "reservedWarning": "予約名：内蔵サブエージェントと同名のため定義を上書きします（general-purpose / Explore は公式の予約名）",
+      "noBody": "（本文未返却）",
+      "fields": "公式フィールド",
+      "backgroundOn": "バックグラウンド",
+      "enableTitle": "クリックで無効化",
+      "disableTitle": "クリックで有効化"
+    },
+    "edit": {
+      "maxTurns": "最大ターン数",
+      "maxTurnsInvalid": "1 以上の整数にしてください",
+      "memory": "メモリスコープ",
+      "memoryInherit": "未設定",
+      "permissionMode": "権限モード",
+      "permissionModeInherit": "セッションに従う",
+      "permissionModeStripped": "プロジェクトスコープでは非対応：公式ローダーは project スコープの permissionMode を剥離します",
+      "mcpServers": "MCP サーバー（カンマ区切り）",
+      "skills": "スキル（カンマ区切り）",
+      "background": "バックグラウンド実行",
+      "backgroundHint": "バックグラウンドサブエージェントとして実行",
+      "unsetPlaceholder": "未設定",
+      "listPlaceholder": "a, b, c"
+    },
+    "writeSanitized": "除外されたフィールドは書き込まれません：{{keys}}（公式 sanitize 準拠）"
   }
 }

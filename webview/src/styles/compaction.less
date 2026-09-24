@@ -120,6 +120,72 @@
     white-space: normal; // 超长模型名（from → to 带渠道前缀）换行显示，全文走 title 悬停
     overflow-wrap: anywhere; // 模型名是无空格长 token，须允许任意字符断行
   }
+
+  // P0-2 轻量事件卡的状态徽标（hook blocked/failed 红、completed 绿）
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 16px;
+    flex-shrink: 0;
+    white-space: nowrap;
+
+    &--danger {
+      color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.12);
+      border: 1px solid rgba(255, 107, 107, 0.35);
+    }
+
+    &--ok {
+      color: #4ec98a;
+      background: rgba(78, 201, 138, 0.1);
+      border: 1px solid rgba(78, 201, 138, 0.3);
+    }
+
+    // permission_requested 发起态：中性灰（决定未出）
+    &--pending {
+      color: var(--text-tertiary);
+      background: rgba(128, 128, 128, 0.08);
+      border: 1px solid var(--border-secondary);
+    }
+  }
+
+  // 工作区 hooks 审核提示卡：警示着色（区别于普通信息分隔）
+  &--warn .tl-sep__label .codicon {
+    color: #e2c08d;
+  }
+
+  // P1-W2B 审核卡「去审核」按钮（时间线卡内的轻量动作入口）
+  &__action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(226, 192, 141, 0.45);
+    background: rgba(226, 192, 141, 0.08);
+    color: #e2c08d;
+    font-size: 10px;
+    line-height: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+
+    .codicon {
+      font-size: 11px;
+      color: inherit;
+    }
+
+    &:hover:not(:disabled) {
+      background: rgba(226, 192, 141, 0.16);
+    }
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+  }
 }
 
 .compacting-indicator {

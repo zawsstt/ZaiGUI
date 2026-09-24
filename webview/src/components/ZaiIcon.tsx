@@ -1,5 +1,5 @@
 /**
- * ZC GUI 品牌图标（自研斜杠像素图案，非 Z.ai 官方标识，无侵权风险）
+ * ZaiGUI 品牌图标（自研斜杠像素图案，非 Z.ai 官方标识，无侵权风险）
  *
  * 用途：
  *   - 输入框发送按钮（InputBox）：variant="mark" 只画 Z 笔画（适配彩色按钮背景）
@@ -29,7 +29,7 @@ export function ZaiIcon({ size = 16, className, variant = 'block' }: Props) {
         height={size}
         viewBox="0 0 1024 1024"
         xmlns="http://www.w3.org/2000/svg"
-        aria-label="ZC GUI"
+        aria-label="ZaiGUI"
         role="img"
       >
         <path
@@ -47,16 +47,16 @@ export function ZaiIcon({ size = 16, className, variant = 'block' }: Props) {
       height={size}
       viewBox="0 0 1024 1024"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="ZC GUI"
+      aria-label="ZaiGUI"
       role="img"
     >
       <defs>
-        <linearGradient id="zcgui-logo-bg" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="zaigui-logo-bg" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#1E293B" />
           <stop offset="1" stopColor="#312E81" />
         </linearGradient>
       </defs>
-      <path fill="url(#zcgui-logo-bg)" d="M836.608 973.141H187.392c-75.435 0-136.533-61.098-136.533-136.533V187.392c0-75.435 61.098-136.533 136.533-136.533h649.557c75.435 0 136.534 61.098 136.534 136.533v649.557c-0.342 75.094-61.44 136.192-136.875 136.192z" />
+      <path fill="url(#zaigui-logo-bg)" d="M836.608 973.141H187.392c-75.435 0-136.533-61.098-136.533-136.533V187.392c0-75.435 61.098-136.533 136.533-136.533h649.557c75.435 0 136.534 61.098 136.534 136.533v649.557c-0.342 75.094-61.44 136.192-136.875 136.192z" />
       <g fill="#FFFFFF">
         <rect x="244" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="274" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="304" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="334" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="364" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="394" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="424" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="454" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="484" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="514" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="544" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="604" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="634" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="664" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="694" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="724" y="242" width="26" height="36" fillOpacity="1.00" /><rect x="754" y="242" width="26" height="36" fillOpacity="1.00" />
         <rect x="244" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="274" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="304" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="334" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="364" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="394" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="424" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="454" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="484" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="514" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="574" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="604" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="634" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="664" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="694" y="284" width="26" height="36" fillOpacity="0.96" /><rect x="724" y="284" width="26" height="36" fillOpacity="0.96" />

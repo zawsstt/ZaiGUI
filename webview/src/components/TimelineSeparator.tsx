@@ -14,8 +14,8 @@
 
 import { useTranslation } from 'react-i18next'
 import { useStore } from '@/store/useStore'
-import type { TimelinePart } from '@/types/messages'
-import { compactTokens } from '@/utils/time'
+import type { TimelinePart, HookRunNoticeData, PermissionNoticeData, WorkspaceHookReviewNoticeData } from '@/types/messages'
+import { compactTokens, formatToolDuration } from '@/utils/time'
 import { sameModel } from '@/utils/modelChoice'
 import '../styles/compaction.less'
 
@@ -50,6 +50,8 @@ export function TimelineSeparator({ part }: Props) {
   // 供应名映射数据源（config.json 注册表，异步加载）：hook selector 保持响应式，
   // models 后到时已渲染的切换卡随加载重渲补上可读名
   const models = useStore((s) => s.models)
+  // 工作区 hooks 审核卡「去审核」入口（P1-W2B；无条件调用保持 hook 序稳定）
+  const openHookTrustReview = useStore((s) => s.openHookTrustReview)
 
   if (part.timelineType === 'context_compaction') {
     const pre = part.preCompactTokenCount
@@ -163,6 +165,145 @@ export function TimelineSeparator({ part }: Props) {
           {!passed && v.nextAction && (
             <span className="tl-sep__meta" title={v.nextAction}>{v.nextAction}</span>
           )}
+        </span>
+        <span className="tl-sep__line" />
+      </div>
+    )
+  }
+
+  // P0-2 hook_run 轻量卡：hook 名 + 事件点 + 耗时 + blocked 红标（进度/终态同卡更新）
+  if (part.timelineType === 'hook_run' && part.notice?.kind === 'hook_run') {
+    const n = part.notice as HookRunNoticeData
+    // 状态图标/徽标：blocked 红、failed 红、completed 绿、运行中灰
+    const phaseIcon = n.phase === 'blocked' ? 'codicon-shield'
+      : n.phase === 'failed' ? 'codicon-error'
+        : n.phase === 'completed' ? 'codicon-pass'
+          : n.phase === 'progress' ? 'codicon-pulse'
+            : 'codicon-zap'
+    // 详情悬停：拦截原因 / 错误信息 / 匹配器 / 输出字节
+    const tipParts = [
+      n.blockReason,
+      n.errorMessage,
+      n.matcher ? `matcher: ${n.matcher}` : undefined,
+      n.outputBytes != null ? `${n.outputBytes.toLocaleString()} bytes` : undefined,
+      n.sourceKind,
+    ].filter(Boolean)
+    return (
+      <div className="tl-sep">
+        <span className="tl-sep__line" />
+        <span className="tl-sep__text">
+          <span className="tl-sep__label" title={tipParts.join('\n') || undefined}>
+            <span className={`codicon ${phaseIcon}`} />
+            {t('chat.timeline.hookRun')}
+            {n.hookEventName && <span className="tl-sep__meta">· {n.hookEventName}</span>}
+          </span>
+          {n.hookName && (
+            <span className="tl-sep__meta" title={n.hookName}>{n.hookName}</span>
+          )}
+          {n.phase === 'progress' && (
+            <span className="tl-sep__meta">{t('chat.timeline.hookProgress')}</span>
+          )}
+          {n.durationMs != null && n.phase !== 'started' && (
+            <span className="tl-sep__meta">⏱ {formatToolDuration(n.durationMs)}</span>
+          )}
+          {n.phase === 'blocked' && (
+            <span className="tl-sep__badge tl-sep__badge--danger">{t('chat.timeline.hookBlocked')}</span>
+          )}
+          {n.phase === 'failed' && (
+            <span className="tl-sep__badge tl-sep__badge--danger">{t('chat.timeline.hookFailed')}</span>
+          )}
+          {n.phase === 'completed' && !n.durationMs && (
+            <span className="tl-sep__badge tl-sep__badge--ok">{t('chat.timeline.hookCompleted')}</span>
+          )}
+        </span>
+        <span className="tl-sep__line" />
+      </div>
+    )
+  }
+
+  // P0-2 工作区 hooks 待信任审核（P1-W2B 升级为可交互）：
+  // 卡上「去审核」打开信任审核对话（HookTrustReviewDialog，允许/拒绝走 hooksTrustGrant）；
+  // 处理完成（resolved）后按钮转结果徽标
+  if (part.timelineType === 'workspace_hook_review' && part.notice?.kind === 'workspace_hook_review') {
+    const n = part.notice as WorkspaceHookReviewNoticeData
+    const meta = [
+      n.workspaceLabel,
+      n.pendingCount != null ? t('chat.timeline.reviewPending', { count: n.pendingCount }) : undefined,
+    ].filter(Boolean).join(' · ')
+    return (
+      <div className="tl-sep tl-sep--warn">
+        <span className="tl-sep__line" />
+        <span className="tl-sep__text">
+          <span className="tl-sep__label">
+            <span className="codicon codicon-shield" />
+            {t('chat.timeline.workspaceHookReview')}
+          </span>
+          {meta && <span className="tl-sep__meta">{meta}</span>}
+          {n.resolved ? (
+            <span className={`tl-sep__badge ${n.resolved === 'trusted' ? 'tl-sep__badge--ok' : 'tl-sep__badge--danger'}`}>
+              {t(n.resolved === 'trusted' ? 'chat.timeline.reviewTrusted' : 'chat.timeline.reviewDenied')}
+            </span>
+          ) : (
+            <>
+              <span className="tl-sep__meta">{t('chat.timeline.workspaceHookReviewHint')}</span>
+              <button
+                className="tl-sep__action-btn"
+                onClick={() => openHookTrustReview(n)}
+                disabled={n.rawPayload === undefined}
+                title={n.rawPayload === undefined ? t('chat.timeline.reviewNoPath') : undefined}
+              >
+                <span className="codicon codicon-shield-check" />
+                {t('chat.timeline.reviewCta')}
+              </button>
+            </>
+          )}
+        </span>
+        <span className="tl-sep__line" />
+      </div>
+    )
+  }
+
+  // P0-2 权限生命周期提示：requested（等待审批）→ resolved/denied（决定就地更新；
+  // 请求本体的审批弹窗由 interaction/requestPermission 反向请求驱动，卡片只是时间线留痕）
+  if (part.timelineType === 'permission' && part.notice?.kind === 'permission') {
+    const n = part.notice as PermissionNoticeData
+    // 发起态：等待审批（决定未出，中性徽标）
+    if (n.phase === 'requested') {
+      return (
+        <div className="tl-sep">
+          <span className="tl-sep__line" />
+          <span className="tl-sep__text">
+            <span className="tl-sep__label" title={n.reason}>
+              <span className="codicon codicon-key" />
+              {t('chat.timeline.permissionUpdate')}
+            </span>
+            {n.toolName && <span className="tl-sep__meta">{n.toolName}</span>}
+            <span className="tl-sep__badge tl-sep__badge--pending">
+              {t('chat.timeline.permissionPending')}
+            </span>
+          </span>
+          <span className="tl-sep__line" />
+        </div>
+      )
+    }
+    const denied = n.denied || n.decision === 'deny'
+    const decisionKey = n.denied ? 'chat.timeline.permissionDenied'
+      : n.decision === 'allow' ? 'chat.timeline.permissionAllowed'
+        : n.decision === 'escalate' ? 'chat.timeline.permissionEscalate'
+          : n.decision === 'modify' ? 'chat.timeline.permissionModify'
+            : 'chat.timeline.permissionResolved'
+    return (
+      <div className="tl-sep">
+        <span className="tl-sep__line" />
+        <span className="tl-sep__text">
+          <span className="tl-sep__label" title={n.reason}>
+            <span className={`codicon ${denied ? 'codicon-lock' : 'codicon-key'}`} />
+            {t('chat.timeline.permissionUpdate')}
+          </span>
+          {n.toolName && <span className="tl-sep__meta">{n.toolName}</span>}
+          <span className={`tl-sep__badge ${denied ? 'tl-sep__badge--danger' : 'tl-sep__badge--ok'}`}>
+            {t(decisionKey)}
+          </span>
         </span>
         <span className="tl-sep__line" />
       </div>

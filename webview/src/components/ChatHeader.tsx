@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import '../styles/header.less'
 import { ConfirmDialog } from './ConfirmDialog'
+import { BackgroundTasksHeaderButton } from './BackgroundTasksPanel'
+import { DwfRunsHeaderButton } from './DwfRunsPanel'
 
 /** 返回箭头（cc-gui Icons.tsx BackIcon 简化版）*/
 function BackIcon() {
@@ -105,6 +107,10 @@ export function ChatHeader({
             <button className="icon-button" onClick={onOpenBrowser} data-tooltip={t('chat.header.browser')}>
               <span className="codicon codicon-browser" />
             </button>
+            {/* P1-W2B 后台任务统一面板入口（浮层在 App 挂载，运行数徽标随账本刷新）*/}
+            <BackgroundTasksHeaderButton />
+            {/* P2 DWF 动态工作流 run 面板入口（紧邻后台任务；当前会话 run 枚举）*/}
+            <DwfRunsHeaderButton />
             <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
               <span className="codicon codicon-search" />
             </button>

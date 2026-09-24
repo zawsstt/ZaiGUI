@@ -12,7 +12,7 @@
 #      + build:single（单文件 fallback）→ Gradle buildPlugin
 #   3. 验证：输出发行包路径与大小
 #
-# 产物：intellij-plugin/build/distributions/ZC-GUI-<版本>.zip（IDE 内离线安装）
+# 产物：intellij-plugin/build/distributions/ZaiGUI-<版本>.zip（IDE 内离线安装）
 # 沙箱体验：./gradlew :intellij-plugin:runIde
 # ============================================================
 set -euo pipefail
@@ -60,9 +60,9 @@ step "构建插件发行包（Gradle buildPlugin）"
 ./gradlew :intellij-plugin:buildPlugin --console=plain
 
 step "产物"
-ZIP="$(ls intellij-plugin/build/distributions/ZC-GUI-*.zip 2>/dev/null | head -1 || true)"
+ZIP="$(ls intellij-plugin/build/distributions/ZaiGUI-*.zip 2>/dev/null | head -1 || true)"
 if [ -z "$ZIP" ]; then
-  echo "❌ 未找到发行包 ZC-GUI-*.zip" >&2
+  echo "❌ 未找到发行包 ZaiGUI-*.zip" >&2
   exit 1
 fi
 ls -lh "$ZIP"

@@ -107,12 +107,18 @@ interface ZCodeService {
      * @param answer 单问题答案（原始值：字符串或数组；ExitPlanMode 为 "approve"/意见文本；
      *   权限审批为 optionId）
      * @param answers 多问题答案（问题文本 → 值），与 answer 二选一
+     * @param scope 权限审批增强（Wave2-C）：once|session|project——session=会话免确认
+     *   （宿主侧记忆）、project=持久 permissionUpdates；null=旧版行为不变
+     * @param denyReason 权限审批的拒绝反馈（decision=deny 时进 reason，对齐官方
+     *   buildPermissionDeniedContent）
      */
     fun completeUserInput(
         requestId: String,
         action: String,
         answer: JsonElement?,
         answers: JsonObject?,
+        scope: String? = null,
+        denyReason: String? = null,
     ): JsonObject
 
     /**

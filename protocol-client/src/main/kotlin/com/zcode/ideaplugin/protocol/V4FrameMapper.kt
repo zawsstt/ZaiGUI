@@ -30,8 +30,24 @@ import kotlinx.serialization.json.*
  * - toolCall(running, 带 input 对象)   → tool.updated {kind:started, toolCallId, toolName, input, startedAt}
  * - toolCall(success/error)           → tool.updated {kind:result, toolCallId, result:{success, content}}
  *
+ * hooks/审核/队列投影补洞（0.3.8 Wave2-A，官方 product-projection 对齐——v4 里 HookRun*
+ * 不再是独立 legacy 事件，hookInvocation 行 + state.updated delta 是唯一载体）：
+ * - row.appended/upserted kind=hookInvocation → hook_run_started/completed/failed/blocked
+ *   （逐 executions[].hookRunId 按阶段变化去重；didExecute=false = admission blocked）
+ * - state.updated patch.queue.autoDrain 变化  → queue_auto_drain_changed {autoDrain}
+ * - state.updated patch.pendingInteractions 新增 kind=workspaceHookReview
+ *                                            → workspace_hook_review_requested {request=payload}
+ * - state.updated patch.workspaceHookAdmission → workspace_hook_admission_updated {pendingCount,...}
+ * payload 字段按官方 contracts HookRunLifecyclePayload / QueueAutoDrainChangedPayload /
+ * WorkspaceHookReviewRequestedPayload / WorkspaceHookAdmissionUpdatedPayload（前端
+ * streamReducer 的 P0-2 时间线提示账本按这些字段归并）。快照只种基线不发事件
+ * （autoDrain/admission/pending 审核 id），hookInvocation 行例外——前端按 hookRunId
+ * 幂等合并，快照回放安全。
+ *
  * 已知限制：订阅落在回合中途时，未见 turnHeader 的 row.delta 按行类型未知丢弃
- * （回合结束 turn.completed 触发前端权威重拉自愈）。
+ * （回合结束 turn.completed 触发前端权威重拉自愈）；workspace_hook_review_settled
+ * （审核收尾）在 v4 patch 上无对应信号（interaction 从 pendingInteractions 消失时
+ * 拿不到 settled 原因），不合成。
  * 集中单一类，0.16.x v4 面演进时只改这里。
  */
 class V4FrameMapper {
@@ -42,10 +58,22 @@ class V4FrameMapper {
         var inputStarted: Boolean = false
         /** 上次见到的 inputText 长度（tool_input_delta 增量 diff 基线） */
         var inputTextLen: Int = 0
+        /** hookInvocation 行专属：hookRunId → 上次已合成的 hook_run_* 阶段（去重基线） */
+        var hookPhases: MutableMap<String, String>? = null
     }
 
     /** sessionId → rowId → RowInfo（会话结束/退订时整表清理） */
     private val sessionRows = java.util.concurrent.ConcurrentHashMap<String, MutableMap<Int, RowInfo>>()
+
+    /** sessionId → 上次见到的 queue.autoDrain（queue_auto_drain_changed 变更检测基线；无键=未见） */
+    private val queueAutoDrain = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** sessionId → 已合成过（或快照种过）workspace_hook_review_requested 的 interactionId 集 */
+    private val seenHookReviewInteractions =
+        java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+
+    /** sessionId → 上次见到的 workspaceHookAdmission.pendingCount（workspace_hook_admission_updated 基线；无键=未见） */
+    private val hookAdmissionPending = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
      * sessionId → 本会话是否已发出（真实或合成）turn 上下文。
@@ -77,7 +105,7 @@ class V4FrameMapper {
         val out = ArrayList<SessionEvent>(deltas.size)
         deltas.forEachIndexed { i, el ->
             val op = el.jsonObject
-            mapOp(sessionId, op, ts, seqBase + i)?.let { out.add(it) }
+            mapOp(sessionId, op, ts, seqBase + i).forEach { out.add(it) }
         }
         // 迟到订阅自愈：产出了内容事件但本会话从未开过 turn → 头插合成 turn.started
         //（前端 handleTurnStarted 幂等：命中已有 assistant 消息则复用 streamingMessageId）。
@@ -137,6 +165,27 @@ class V4FrameMapper {
 
         // 行表整体重建：snapshot 是权威状态，旧表作废（重同步场景 rowId 空间可能重编）
         rows(sessionId).clear()
+
+        // 状态种子（只种基线不发事件）：queue.autoDrain / workspaceHookAdmission.pendingCount
+        // 作后续 state.updated 的变更检测基线；pending 中的 workspaceHookReview interactionId
+        // 登记 seen——快照时刻已在场的审核不回放 requested（requested 语义是"新发生"），
+        // 且防首个 delta 携带同 id 时重复合成
+        snap["queue"]?.jsonObject?.get("autoDrain")?.jsonPrimitive?.booleanOrNull?.let {
+            queueAutoDrain[sessionId] = it
+        }
+        snap["pendingInteractions"]?.jsonArray?.forEach { el ->
+            val interaction = el as? JsonObject ?: return@forEach
+            if (interaction["kind"]?.jsonPrimitive?.jsonStringOrNull == "workspaceHookReview") {
+                interaction["interactionId"]?.jsonPrimitive?.jsonStringOrNull?.let { id ->
+                    seenHookReviewInteractions.computeIfAbsent(sessionId) {
+                        java.util.concurrent.ConcurrentHashMap.newKeySet()
+                    }.add(id)
+                }
+            }
+        }
+        snap["workspaceHookAdmission"]?.jsonObject?.get("pendingCount")?.jsonPrimitive?.longOrNull?.let {
+            hookAdmissionPending[sessionId] = it
+        }
 
         // 当前 turn 的待发事件缓冲与 flush 状态（见方法注释的顺序约束）。
         // flushed=true 只表示"[user?, started, end?] 已发或无 pending"；内容行到达时
@@ -278,6 +327,11 @@ class V4FrameMapper {
                         }
                     }
                 }
+                "hookInvocation" -> {
+                    // 快照回放安全：前端时间线提示账本按 hookRunId 幂等合并（同 id 只更新
+                    // 不重复建卡），这里按行终态直接合成当前阶段（含历史 hook 的提示回放）
+                    out.addAll(mapHookInvocation(sessionId, rowId, row, ts, nextSeq()))
+                }
             }
         }
         // 尾部：最后一个 turn 只有头没有内容（刚起或空 turn）也要 flush，
@@ -286,28 +340,32 @@ class V4FrameMapper {
         return out
     }
 
-    /** 单个 op → 0 或 1 个 legacy 事件（一个 op 最多产出一个事件，映射保持单射） */
-    private fun mapOp(sessionId: String, op: JsonObject, ts: Long, seq: Long): SessionEvent? {
+    /** 单个 op → 0..n 个 legacy 事件（hookInvocation 行与 state.updated 可一 op 多事件） */
+    private fun mapOp(sessionId: String, op: JsonObject, ts: Long, seq: Long): List<SessionEvent> {
         return when (op["op"]?.jsonPrimitive?.jsonStringOrNull) {
-            "row.appended", "row.upserted" -> mapRow(sessionId, op["row"]?.jsonObject ?: return null, ts, seq)
-            "row.delta" -> mapRowDelta(sessionId, op, ts, seq)
-            else -> null // state.updated / row.removed 等与本映射无关
+            "row.appended", "row.upserted" ->
+                mapRow(sessionId, op["row"]?.jsonObject ?: return emptyList(), ts, seq)
+            "row.delta" -> listOfNotNull(mapRowDelta(sessionId, op, ts, seq))
+            "state.updated" ->
+                mapStateUpdated(sessionId, op["patch"]?.jsonObject ?: return emptyList(), ts, seq)
+            else -> emptyList() // row.removed 等与本映射无关
         }
     }
 
     /** 行新增/整行更新：按 kind 分派 */
-    private fun mapRow(sessionId: String, row: JsonObject, ts: Long, seq: Long): SessionEvent? {
-        val kind = row["kind"]?.jsonPrimitive?.jsonStringOrNull ?: return null
-        val rowId = row["rowId"]?.jsonPrimitive?.intOrNull ?: return null
+    private fun mapRow(sessionId: String, row: JsonObject, ts: Long, seq: Long): List<SessionEvent> {
+        val kind = row["kind"]?.jsonPrimitive?.jsonStringOrNull ?: return emptyList()
+        val rowId = row["rowId"]?.jsonPrimitive?.intOrNull ?: return emptyList()
         val turnId = row["turnId"]?.jsonPrimitive?.jsonStringOrNull
         return when (kind) {
-            "turnHeader" -> mapTurnHeader(sessionId, row, ts, seq)
+            "turnHeader" -> listOfNotNull(mapTurnHeader(sessionId, row, ts, seq))
             "assistantText", "reasoning" -> {
                 rows(sessionId)[rowId] = RowInfo(kind, turnId)
-                null // 行建立不发事件；内容随 row.delta 流式到达
+                emptyList() // 行建立不发事件；内容随 row.delta 流式到达
             }
-            "toolCall" -> mapToolCall(sessionId, rowId, row, ts, seq)
-            else -> null // userInput / timelineMarker 等：弹窗转录由快照轮询覆盖
+            "toolCall" -> listOfNotNull(mapToolCall(sessionId, rowId, row, ts, seq))
+            "hookInvocation" -> mapHookInvocation(sessionId, rowId, row, ts, seq)
+            else -> emptyList() // userInput / timelineMarker 等：弹窗转录由快照轮询覆盖
         }
     }
 
@@ -424,6 +482,149 @@ class V4FrameMapper {
         }
     }
 
+    /**
+     * hookInvocation 行（官方 hookInvocationRowSchema）→ legacy hook_run_* 事件族。
+     *
+     * v4 里 HookRun* 不再是独立事件：一次 hook 事件触发（hookEventName × matcher 命中组）
+     * 是一行，行内 executions[] 按实际执行的 hook 逐个投影（hookExecutionProjectionSchema：
+     * hookRunId/hookIndex/didExecute/state/outcome/blockReason/startedAt/durationMs/
+     * displayName/sourceKind/toolName）。这里逐 execution 合成
+     * `hook_run_started|completed|failed|blocked`（官方 SessionEventType snake_case 原词），
+     * payload 按 contracts HookRunLifecyclePayload 的展示子集——descriptor 用行内
+     * client-safe 投影合成最小形态（displayName→statusMessage/commandDisplay + sourceKind），
+     * 供前端 parseHookRunData 取 hook 名。按 hookRunId 做阶段去重：row.upserted 整行
+     * 重发时阶段未变的 execution 不重复合成（前端合并是幂等的，这里是减噪）。
+     */
+    private fun mapHookInvocation(
+        sessionId: String,
+        rowId: Int,
+        row: JsonObject,
+        ts: Long,
+        seq: Long,
+    ): List<SessionEvent> {
+        val hookInvocationId = row["hookInvocationId"]?.jsonPrimitive?.jsonStringOrNull ?: return emptyList()
+        val hookEventName = row["hookEventName"]?.jsonPrimitive?.jsonStringOrNull ?: return emptyList()
+        val executions = row["executions"]?.jsonArray ?: return emptyList()
+        val info = rows(sessionId).getOrPut(rowId) {
+            RowInfo("hookInvocation", row["turnId"]?.jsonPrimitive?.jsonStringOrNull)
+        }
+        val phases = info.hookPhases ?: java.util.concurrent.ConcurrentHashMap<String, String>()
+            .also { info.hookPhases = it }
+        val out = ArrayList<SessionEvent>(executions.size)
+        for (el in executions) {
+            val exec = el as? JsonObject ?: continue
+            val hookRunId = exec["hookRunId"]?.jsonPrimitive?.jsonStringOrNull ?: continue
+            val phase = hookRunPhase(exec) ?: continue
+            if (phases[hookRunId] == phase) continue
+            phases[hookRunId] = phase
+            val blockReason = exec["blockReason"]?.jsonPrimitive?.jsonStringOrNull
+            val displayName = exec["displayName"]?.jsonPrimitive?.jsonStringOrNull
+            val sourceKind = exec["sourceKind"]?.jsonPrimitive?.jsonStringOrNull
+            out.add(event("hook_run_$phase", sessionId, ts, seq, info.turnId) {
+                put("hookRunId", hookRunId)
+                put("hookInvocationId", hookInvocationId)
+                put("hookEventName", hookEventName)
+                exec["hookIndex"]?.jsonPrimitive?.intOrNull?.let { put("hookIndex", it) }
+                row["hookCount"]?.jsonPrimitive?.intOrNull?.let { put("hookCount", it) }
+                exec["toolName"]?.jsonPrimitive?.jsonStringOrNull?.let { put("toolName", it) }
+                exec["startedAt"]?.jsonPrimitive?.longOrNull?.let { put("startedAt", it) }
+                exec["endedAt"]?.jsonPrimitive?.longOrNull?.let { put("endedAt", it) }
+                exec["durationMs"]?.jsonPrimitive?.longOrNull?.let { put("durationMs", it) }
+                exec["outcome"]?.jsonPrimitive?.jsonStringOrNull?.let { put("outcome", it) }
+                blockReason?.let { put("blockReason", it) }
+                // failed 终态给展示层一个可读原因（v4 行不携带 errorMessage 原文）
+                if (phase == "failed") put("errorMessage", blockReason ?: "hook execution failed")
+                if (displayName != null || sourceKind != null) {
+                    put("descriptor", buildJsonObject {
+                        displayName?.let {
+                            put("statusMessage", it)
+                            put("commandDisplay", it)
+                        }
+                        sourceKind?.let { put("sourceKind", it) }
+                    })
+                }
+            })
+        }
+        return out
+    }
+
+    /**
+     * hook 执行投影 → legacy hook_run_* 阶段词。
+     * didExecute=false = admission-only blocked（该 hook 未执行即被审核拦截）→ blocked；
+     * state=running → started；completed 按 outcome 分流（blocked→blocked，failed/
+     * cancelled/timed_out→failed，success/缺省→completed）；state=failed → failed。
+     */
+    private fun hookRunPhase(exec: JsonObject): String? {
+        val didExecute = exec["didExecute"]?.jsonPrimitive?.booleanOrNull ?: true
+        val state = exec["state"]?.jsonPrimitive?.jsonStringOrNull
+        return when {
+            !didExecute -> "blocked"
+            state == "running" -> "started"
+            state == "completed" -> when (exec["outcome"]?.jsonPrimitive?.jsonStringOrNull) {
+                "blocked" -> "blocked"
+                "failed", "cancelled", "timed_out" -> "failed"
+                else -> "completed"
+            }
+            state == "failed" -> "failed"
+            else -> null
+        }
+    }
+
+    /**
+     * state.updated delta（官方 statePatchSchema）→ legacy 状态事件族。
+     *
+     * - patch.queue.autoDrain 与基线不同 → `queue_auto_drain_changed {autoDrain}`
+     *   （官方 QueueAutoDrainChangedPayload；false = 服务端队列输入保持挂起，前端
+     *   MessageQueue 的暂停提示镜像此值）
+     * - patch.pendingInteractions 中**新增**的 kind=workspaceHookReview 交互 →
+     *   `workspace_hook_review_requested {request: payload}`（官方
+     *   WorkspaceHookReviewRequestedPayload，payload 即 v4 的审核请求全文——items/
+     *   summary/sourceFiles 等，前端按 request.summary/dotdot 提示卡归并）；快照
+     *   种过基线的 id 不回放。permission/userInput 类交互不映射：子会话场景这些
+     *   走 CLI 反向 RPC（interaction/requestPermission 等），legacy 流本无对应事件。
+     * - patch.workspaceHookAdmission（软门禁状态对象）pendingCount 变化 →
+     *   `workspace_hook_admission_updated {pendingCount, bundleDigest, workspaceIdentity?}`
+     *   （官方 WorkspaceHookAdmissionUpdatedPayload）。patch 置 null（pending 清零）
+     *   不合成——官方 payload 的 bundleDigest 必填，清零态无值可带。
+     */
+    private fun mapStateUpdated(sessionId: String, patch: JsonObject, ts: Long, seq: Long): List<SessionEvent> {
+        val out = ArrayList<SessionEvent>(2)
+        patch["queue"]?.jsonObject?.get("autoDrain")?.jsonPrimitive?.booleanOrNull?.let { autoDrain ->
+            if (queueAutoDrain[sessionId] != autoDrain) {
+                queueAutoDrain[sessionId] = autoDrain
+                out.add(event("queue_auto_drain_changed", sessionId, ts, seq, null) {
+                    put("autoDrain", autoDrain)
+                })
+            }
+        }
+        patch["pendingInteractions"]?.jsonArray?.forEach { el ->
+            val interaction = el as? JsonObject ?: return@forEach
+            if (interaction["kind"]?.jsonPrimitive?.jsonStringOrNull != "workspaceHookReview") return@forEach
+            val interactionId = interaction["interactionId"]?.jsonPrimitive?.jsonStringOrNull ?: return@forEach
+            val payload = interaction["payload"]?.jsonObject ?: return@forEach
+            if (seenHookReviewInteractions.computeIfAbsent(sessionId) {
+                    java.util.concurrent.ConcurrentHashMap.newKeySet()
+                }.add(interactionId)
+            ) {
+                out.add(event("workspace_hook_review_requested", sessionId, ts, seq, null) {
+                    put("request", payload)
+                })
+            }
+        }
+        patch["workspaceHookAdmission"]?.jsonObject?.let { admission ->
+            val pendingCount = admission["pendingCount"]?.jsonPrimitive?.longOrNull
+            if (pendingCount != null && hookAdmissionPending[sessionId] != pendingCount) {
+                hookAdmissionPending[sessionId] = pendingCount
+                out.add(event("workspace_hook_admission_updated", sessionId, ts, seq, null) {
+                    put("pendingCount", pendingCount)
+                    admission["bundleDigest"]?.jsonPrimitive?.jsonStringOrNull?.let { put("bundleDigest", it) }
+                    admission["workspaceIdentity"]?.jsonPrimitive?.jsonStringOrNull?.let { put("workspaceIdentity", it) }
+                })
+            }
+        }
+        return out
+    }
+
     private fun rows(sessionId: String): MutableMap<Int, RowInfo> =
         sessionRows.computeIfAbsent(sessionId) { java.util.concurrent.ConcurrentHashMap() }
 
@@ -444,9 +645,12 @@ class V4FrameMapper {
         payload = buildJsonObject(payloadBuilder),
     )
 
-    /** 会话退订/结束时清行表，防长期累积 */
+    /** 会话退订/结束时清行表与状态基线，防长期累积 */
     fun cleanup(sessionId: String) {
         sessionRows.remove(sessionId)
         sessionTurnActive.remove(sessionId)
+        queueAutoDrain.remove(sessionId)
+        seenHookReviewInteractions.remove(sessionId)
+        hookAdmissionPending.remove(sessionId)
     }
 }

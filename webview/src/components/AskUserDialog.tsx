@@ -11,6 +11,10 @@
  *   - 每题附「其他」选项 + 自定义输入框（选中后展开，提交时并入答案）
  *   - 提交组装 Record<问题, string|string[]>：单问题回传纯文本（兼容协议），
  *     多问题 JSON.stringify 整体回传（Kotlin completeUserInput 透传字符串）
+ *
+ * P2 DWF（W3-B）：workflowQuestion=true（run 内 ResolveWorkflowQuestion 升级问题
+ * 转人工，qid 前缀 dwfq-）时加「工作流提问」徽标与说明——答题走同一协议，
+ * 应答构建不变（仅样式区分）。
  */
 
 import { useMemo, useRef, useState } from 'react'
@@ -29,6 +33,8 @@ interface Props {
   deadlineMs?: number
   /** 事件到达时刻（epoch 毫秒）：永远等待模式（无 deadlineMs）下「已等待」正计时起点 */
   askedAt?: number
+  /** P2 DWF：工作流转人工提问标记（ResolveWorkflowQuestion 升级问题）——徽标+说明 */
+  workflowQuestion?: boolean
   onClose: () => void
 }
 
@@ -36,7 +42,7 @@ interface Props {
 const OTHER_MARKER = '__other__'
 const MAX_CUSTOM_INPUT_LENGTH = 200
 
-export function AskUserDialog({ requestId, toolName, questions, deadlineMs, askedAt, onClose }: Props) {
+export function AskUserDialog({ requestId, toolName, questions, deadlineMs, askedAt, workflowQuestion, onClose }: Props) {
   const { t } = useTranslation()
   // 应答时刻记录（sendToJava 之前调）：工具卡真实耗时的数据源（服务端口径≈4ms）
   const recordAskUserAnswered = useStore((s) => s.recordAskUserAnswered)
@@ -149,6 +155,12 @@ export function AskUserDialog({ requestId, toolName, questions, deadlineMs, aske
         >
           <span className="codicon codicon-question ask-user-dialog__icon" />
           <span className="ask-user-dialog__title">{t('app.askUser.title')}</span>
+          {/* P2 DWF：工作流转人工提问徽标（ResolveWorkflowQuestion 升级问题）*/}
+          {workflowQuestion && (
+            <span className="ask-user-dialog__wf-badge" title={t('app.askUser.workflowBadgeTitle')}>
+              <span className="codicon codicon-repo-forked" /> {t('app.askUser.workflowBadge')}
+            </span>
+          )}
           {list.length > 1 && (
             <span className="ask-user-dialog__progress">
               {t('app.askUser.progress', { current: idx + 1, total: list.length })}
@@ -175,6 +187,10 @@ export function AskUserDialog({ requestId, toolName, questions, deadlineMs, aske
         {!collapsed && (
           <>
           <div className="ask-user-dialog__body">
+            {/* P2 DWF：工作流提问说明（run 的子代理停驻等待此答案，无超时代答）*/}
+            {workflowQuestion && (
+              <div className="ask-user-dialog__wf-hint">{t('app.askUser.workflowHint')}</div>
+            )}
             <div className="ask-user-dialog__question">
               {q.header && <div className="ask-user-dialog__q-header">{q.header}</div>}
               <div className="ask-user-dialog__q-text">{q.question}</div>

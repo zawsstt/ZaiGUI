@@ -42,5 +42,36 @@
     "title": "删除子智能体",
     "message": "确定删除「{{name}}」？将删除其定义文件，不可恢复。",
     "confirm": "删除"
+  },
+  "agentsV2": {
+    "title": "子智能体",
+    "desc": "与 ZCode 客户端共用定义文件（用户级 ~/.zcode/agents、项目级 .zcode/agents），官方语义对齐：同名覆盖内置、保留名警示、启停互通。",
+    "reloadHint": "改动将在新会话生效——官方无热加载，进行中的会话继续使用旧定义。",
+    "card": {
+      "builtin": "内置",
+      "reserved": "保留名",
+      "reservedWarning": "保留名：该名称与内置子智能体同名，将覆盖内置定义（general-purpose / Explore 为官方保留名）",
+      "noBody": "（正文未返回）",
+      "fields": "官方字段",
+      "backgroundOn": "后台运行",
+      "enableTitle": "点击停用",
+      "disableTitle": "点击启用"
+    },
+    "edit": {
+      "maxTurns": "最大轮数",
+      "maxTurnsInvalid": "须为 ≥1 的整数",
+      "memory": "记忆作用域",
+      "memoryInherit": "未设置",
+      "permissionMode": "权限模式",
+      "permissionModeInherit": "跟随会话",
+      "permissionModeStripped": "项目级不支持：官方加载时会剥除 project scope 的 permissionMode",
+      "mcpServers": "MCP 服务器（逗号分隔）",
+      "skills": "技能（逗号分隔）",
+      "background": "后台运行",
+      "backgroundHint": "开启后作为后台子代理运行",
+      "unsetPlaceholder": "未设置",
+      "listPlaceholder": "a, b, c"
+    },
+    "writeSanitized": "已剥除字段不落盘：{{keys}}（官方 sanitize 语义）"
   }
 }

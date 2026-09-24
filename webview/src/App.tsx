@@ -29,6 +29,9 @@ import { AskUserReviewDialog } from '@/components/AskUserReviewDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ChangelogDialog, CHANGELOG_LAST_SEEN_KEY } from '@/components/ChangelogDialog'
 import { EnvBanner } from '@/components/EnvBanner'
+import { BackgroundTasksPanel } from '@/components/BackgroundTasksPanel'
+import { HookTrustReviewDialog } from '@/components/HookTrustReviewDialog'
+import { DwfRunsPanel } from '@/components/DwfRunsPanel'
 import { sendToJava, isInJcef } from '@/ipc/bridge'
 import { getPersisted, setPersisted, isKvHydrated, KV_HYDRATED_EVENT, KV_DISABLED_EVENT } from '@/utils/persist'
 import { extractTitleExcerpt } from '@/utils/titleExcerpt'
@@ -91,7 +94,7 @@ export default function App() {
   // 视图切换（dev 辅助：浏览器 mock 验收可带 #settings/#basic/#other/#skills/#mcp/#usage 直达，
   // 前缀需与 SettingsView 的页签 hash 白名单一致；#mcp/<服务器名> 直达并自动展开该卡片；
   // JCEF 内 hash 恒空不影响生产）
-  const settingsHashes = ['#settings', '#basic', '#models', '#other', '#skills', '#agents', '#mcp', '#usage']
+  const settingsHashes = ['#settings', '#basic', '#models', '#other', '#skills', '#agents', '#mcp', '#market', '#hooks', '#offpeak', '#usage']
   const isSettingsHash = settingsHashes.some(
     (h) => window.location.hash === h || window.location.hash.startsWith(h + '/'),
   )
@@ -403,6 +406,7 @@ export default function App() {
           questions={askUser.questions}
           deadlineMs={askUser.deadlineMs}
           askedAt={askUser.askedAt}
+          workflowQuestion={askUser.workflowQuestion}
           onClose={() => useStore.setState({ askUser: null })}
         />
       )}
@@ -428,12 +432,20 @@ export default function App() {
           input={permissionRequest.input}
           riskLevel={permissionRequest.riskLevel}
           deadlineMs={permissionRequest.deadlineMs}
+          workflow={permissionRequest.workflow}
+          noAlwaysAllow={permissionRequest.noAlwaysAllow}
           onClose={() => useStore.setState({ permissionRequest: null })}
         />
       )}
 
       {/* 子代理详情弹窗（底部子代理栏 / Agent 工具卡点击打开，store 自管理开关）*/}
       <SubagentDetailDialog />
+      {/* P1-W2B 后台任务统一面板（顶栏入口浮层，store 自管理开关）*/}
+      <BackgroundTasksPanel />
+      {/* P2 DWF 动态工作流 run 面板（顶栏入口浮层，store 自管理开关）*/}
+      <DwfRunsPanel />
+      {/* P1-W2B 工作区 hooks 信任审核对话（时间线卡「去审核」打开，store 自管理开关）*/}
+      <HookTrustReviewDialog />
       {/* 子代理报告弹窗（与详情弹窗互斥切换：过程↔结论 来回切）*/}
       <SubagentReportDialog />
       {/* 通用 Markdown 预览弹窗（工具卡输出全文阅读，如 Skill 文档/网页工具结果；

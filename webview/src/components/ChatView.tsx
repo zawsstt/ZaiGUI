@@ -23,6 +23,7 @@ import { NEAR_BOTTOM_PX, HIDE_DELAY_MS, UP_GHOST_MS } from './ScrollJumpButton'
 import { isAgentNotification } from '@/utils/parseNotification'
 import { useStore } from '@/store/useStore'
 import { findEditableUserMessage } from '@/utils/editHistory'
+import { mergeTimelineNotices } from '@/utils/streamReducer'
 import '../styles/chat-view.less'
 import '../styles/compaction.less'
 
@@ -60,6 +61,13 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
   const userScrolledUp = useRef(false)
   const streaming = useStore((s) => s.streaming)
   const queuedCount = useStore((s) => s.queuedMessages.length)
+  // P0-2 会话时间线轻量提示（hook 运行 / 工作区 hooks 审核 / 权限决定）：本地账本
+  // 按时刻合并进消息流渲染（独立存放，回合结束全量重拉不冲掉）
+  const timelineNotices = useStore((s) => s.timelineNotices)
+  const displayMessages = useMemo(
+    () => mergeTimelineNotices(messages, timelineNotices),
+    [messages, timelineNotices],
+  )
   const editReplay = useStore((s) => s.editReplay)
   const editViaV4 = useStore((s) => s.editViaV4)
   const forkSupported = useStore((s) => s.forkSupported)
@@ -81,14 +89,14 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
     !interactionPending &&
     (v4Edit ? !waitingSince && !compacting : !streaming)
   const editableMsgId = useMemo(
-    () => (editOpen ? findEditableUserMessage(messages, { allowImages: v4Edit })?.info.id ?? null : null),
-    [messages, editOpen, v4Edit],
+    () => editOpen ? findEditableUserMessage(displayMessages, { allowImages: v4Edit })?.info.id ?? null : null,
+    [displayMessages, editOpen, v4Edit],
   )
   // 最近一次滚轮上滑时刻：其后的短窗口内 scroll 的"到底判定"不恢复自动跟滚——
   // 上滑断跟后流式置底/微小回弹引发的 scroll 会把跟滚立刻拉回（上滑弹跳根因）
   const lastUpWheelAt = useRef(0)
   const prevLastId = useRef<string | undefined>(undefined)
-  const fingerprint = lastMessageFingerprint(messages)
+  const fingerprint = lastMessageFingerprint(displayMessages)
   // 滚动跳转按钮（cc-gui ScrollControl）：单个按钮，方向跟随用户滚轮方向，
   // 停止滚动 1.5s 后淡出；回到底部或内容不满一屏时立即隐藏
   const [scrollBtnVisible, setScrollBtnVisible] = useState(false)
@@ -157,7 +165,7 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const last = messages[messages.length - 1]
+    const last = displayMessages[displayMessages.length - 1]
     // 用户刚发送消息（末尾新增真实 user 消息）→ 强制滚到底，并重置上滑标志，
     // 让后续流式回复自动跟滚（即使发送前用户上滑阅读过历史）
     const userJustSent =
@@ -171,7 +179,7 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
       // 直接设 scrollTop（比 scrollIntoView 更可靠，不依赖布局完成）
       el.scrollTop = el.scrollHeight
     }
-  }, [fingerprint, waiting])
+  }, [fingerprint, waiting, displayMessages])
 
   // 点击跳转：up 置顶（停止流式自动跟滚）/ down 置底（恢复跟滚），点击后按钮隐藏（cc-gui handleClick）
   const handleJumpClick = () => {
@@ -198,7 +206,7 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
     )
   }
 
-  if (messages.length === 0 && !waiting) {
+  if (displayMessages.length === 0 && !waiting) {
     return (
       <div className="messages-shell">
         {/* 目标模式状态卡（悬浮容器组件自带：折叠/拖动/搜索避让；无目标不渲染）*/}
@@ -210,7 +218,7 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
 
   return (
     <div className="messages-shell">
-      <MessageAnchorRail messages={messages} containerRef={containerRef} />
+      <MessageAnchorRail messages={displayMessages} containerRef={containerRef} />
       {/* 目标模式状态卡（悬浮容器组件自带：折叠/拖动/搜索避让）*/}
       <GoalCard belowSearch={searchOpen} />
       {/* 会话内搜索浮层（消息变化即重扫：fingerprint 覆盖流式追加与切会话重拉）*/}
@@ -222,7 +230,7 @@ export function ChatView({ messages, loading, waiting, waitingSince, streamingMe
       />
       <div className="messages-container" ref={containerRef} onScroll={handleScroll} onWheel={handleWheel}>
         <div className="chat-view__inner">
-          {messages.map((m) => {
+          {displayMessages.map((m) => {
             // autocompant 场景：turn.started 已建流式消息、usage 轮询才发现压缩——
             // 压缩期间该消息零 delta，跳过渲染避免空壳气泡（数据保留，回合结束重拉权威修复）
             if (compacting && m.info.id === streamingMessageId

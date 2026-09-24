@@ -22,6 +22,25 @@
     min-width: 0; // 允许子级省略号收缩
   }
 
+  // queue_auto_drain_changed(autoDrain=false)：服务端队列输入保持挂起的提示条
+  &__drain-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px dashed rgba(226, 192, 141, 0.5);
+    background: rgba(226, 192, 141, 0.08);
+    color: #e2c08d;
+    font-size: 11px;
+    user-select: none;
+
+    .codicon {
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+  }
+
   &__index {
     flex-shrink: 0;
     width: 16px;

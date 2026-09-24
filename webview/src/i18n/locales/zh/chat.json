@@ -120,7 +120,7 @@
     "jumpAria": "跳转到该消息"
   },
   "welcome": {
-    "version": "ZCode 版本",
+    "version": "ZaiGUI 版本",
     "sendMsg": "给 ZCode 发送消息"
   },
   "compaction": {
@@ -136,7 +136,28 @@
     "goalNotSatisfied": "目标未达成，继续推进",
     "goalIteration": "第 {{iteration}} 轮",
     "forked": "已从父会话分叉",
-    "forkFrom": "分叉自父会话（…{{id}}）"
+    "forkFrom": "分叉自父会话（…{{id}}）",
+    "hookRun": "Hook 运行",
+    "hookProgress": "进行中",
+    "hookBlocked": "已拦截",
+    "hookFailed": "失败",
+    "hookCompleted": "完成",
+    "workspaceHookReview": "工作区 Hooks 待信任审核",
+    "workspaceHookReviewHint": "审核通过前这些 hooks 不会执行（审核界面将在后续版本提供）",
+    "reviewPending": "{{count}} 个待信任",
+    "permissionUpdate": "权限",
+    "permissionAllowed": "已允许",
+    "permissionDenied": "已拒绝",
+    "permissionEscalate": "已升级确认",
+    "permissionModify": "修改后允许",
+    "permissionResolved": "已处理",
+    "permissionPending": "等待审批",
+    "queueAutoDrainOn": "输入队列自动排流已开启",
+    "queueAutoDrainOff": "输入队列自动排流已关闭（服务端队列输入保持挂起）",
+    "reviewCta": "去审核",
+    "reviewTrusted": "已信任",
+    "reviewDenied": "已拒绝",
+    "reviewNoPath": "事件缺少完整载荷，无法发起授权"
   },
   "goal": {
     "status": {
@@ -174,5 +195,83 @@
     "confirmTitle": "从此回复分叉新会话？",
     "confirmMessage": "历史保留到这条回复（含），原会话不受影响。",
     "confirmOk": "分叉"
+  },
+  "bgTasks": {
+    "title": "后台任务",
+    "close": "关闭",
+    "refresh": "刷新",
+    "loading": "加载后台任务中…",
+    "empty": "暂无后台任务",
+    "emptyHint": "后台 bash、工作流与子代理任务会在这里聚合展示",
+    "groupRunning": "运行中",
+    "groupEnded": "已结束",
+    "loadFailed": "后台任务加载失败：{{error}}",
+    "cancel": "取消任务",
+    "cancelFailed": "取消后台任务失败",
+    "gotoSession": "跳转到所属会话",
+    "kinds": {
+      "agent": "子代理",
+      "bash": "命令",
+      "workflow": "工作流",
+      "dynamic_workflow": "动态工作流",
+      "monitor_mcp": "MCP 监控"
+    },
+    "status": {
+      "running": "运行中",
+      "done": "已完成",
+      "failed": "失败"
+    }
+  },
+  "hookTrust": {
+    "title": "工作区 Hooks 信任审核",
+    "close": "关闭",
+    "warn": "该工作区声明了 hooks（将执行任意命令）。请逐条核对命令内容后决定是否信任；拒绝不会影响其他功能，该工作区 hooks 保持不执行",
+    "workspace": "工作区",
+    "summary": "概览",
+    "summaryValue": "{{hooks}} 条 hook · {{events}} 个事件 · {{pending}} 条待信任",
+    "sourceFiles": "来源文件",
+    "hooksSection": "待审核 hooks（{{count}}）",
+    "noItems": "事件未携带 hooks 明细（旧版 CLI），可到设置 → Hooks 查看配置",
+    "allow": "信任并允许",
+    "deny": "拒绝",
+    "allowHint": "信任后该工作区 hooks 按配置执行（可随时撤销）",
+    "denyHint": "保持不执行（fail-closed，安全默认）",
+    "grantFailed": "信任审核提交失败，请重试",
+    "matcher": "匹配器",
+    "entryDisabled": "该条目自身已停用"
+  },
+  "dwfRuns": {
+    "title": "动态工作流",
+    "close": "关闭",
+    "refresh": "刷新",
+    "loading": "加载工作流运行中…",
+    "empty": "本会话暂无工作流运行",
+    "emptyHint": "用「工作流」发起的任务（/workflow 或明说用工作流）会在这里展示",
+    "queryFailed": "工作流运行加载失败",
+    "loadingEvents": "加载事件中…",
+    "noEvents": "该运行暂无事件",
+    "eventsFailed": "事件加载失败",
+    "loadMore": "加载更多",
+    "eventsEnd": "已到最早事件",
+    "resumable": "可恢复",
+    "resume": "恢复",
+    "resuming": "恢复中…",
+    "resumeTitle": "恢复该运行：已完成步骤保持缓存，未完成步骤重新派发",
+    "resumeOk": "已提交恢复",
+    "resumeFailed": "恢复失败",
+    "status": {
+      "running": "运行中",
+      "completed": "已完成",
+      "errored": "失败",
+      "stopped": "已停止",
+      "pending": "待启动"
+    },
+    "stopReason": {
+      "user": "用户停止",
+      "model": "模型停止",
+      "provider": "服务中断",
+      "interrupted": "进程中断",
+      "superseded": "已被修订替代"
+    }
   }
 }

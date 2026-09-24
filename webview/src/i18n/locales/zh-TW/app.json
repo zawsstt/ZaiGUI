@@ -44,7 +44,10 @@
     "back": "上一題",
     "next": "下一題",
     "collapse": "收起",
-    "expand": "展開"
+    "expand": "展開",
+    "workflowBadge": "工作流提問",
+    "workflowBadgeTitle": "來自工作流執行的升級問題",
+    "workflowHint": "這是工作流執行中轉人工的提問：該子代理會一直等待你的答案，沒有逾時代答；其餘步驟仍在繼續。"
   },
   "planApproval": {
     "title": "計劃審批",
@@ -106,5 +109,57 @@
     "credsMissing": "設定檔不存在：{{arg}}（請將 ZCode 用戶端升級到最新版並重新登入，或新增 API Key 型模型後重新檢測）",
     "credsInvalid": "設定檔無可用憑證：{{arg}}（oauth 登入憑證為加密儲存；請將 ZCode 用戶端升級到最新版並重新登入，或新增 API Key 型模型後重新檢測）"
   },
-  "residentPoolWarning": "已連續開啟較多會話，接近伺服器槽位上限（16）：已開啟的會話持續占用、不自動釋放，更早的歷史會話可能載入失敗。建議重啟 IDE 釋放槽位"
+  "residentPoolWarning": "已連續開啟較多會話，接近伺服器槽位上限（16）：已開啟的會話持續占用、不自動釋放，更早的歷史會話可能載入失敗。建議重啟 IDE 釋放槽位",
+  "permissionApproval": {
+    "title": "工具執行審批",
+    "highRisk": "高風險",
+    "moreFields": "還有 {{count}} 個參數未顯示",
+    "options": {
+      "allow_once": "允許一次",
+      "allow_project": "本專案總是允許",
+      "deny": "拒絕"
+    },
+    "optionDesc": {
+      "allow_project": "本專案內同類請求不再詢問",
+      "allow_once": "僅本次放行，下次仍會詢問"
+    },
+    "reasons": {
+      "criticalRisk": "關鍵風險操作需要明確批准",
+      "highRisk": "高風險操作需要明確批准",
+      "sideEffect": "操作會產生副作用，需要批准",
+      "toolRequires": "工具 {{tool}} 需要批准後執行",
+      "mcpExternal": "MCP 工具 {{tool}} 經外部伺服器執行，需要批准"
+    },
+    "fields": {
+      "command": "命令",
+      "cmd": "命令",
+      "description": "說明",
+      "file_path": "檔案路徑",
+      "filePath": "檔案路徑",
+      "path": "路徑",
+      "url": "URL",
+      "query": "查詢",
+      "pattern": "匹配模式",
+      "content": "內容"
+    },
+    "riskCritical": "關鍵風險",
+    "riskHigh": "高風險",
+    "scope": {
+      "label": "記住範圍",
+      "once": "僅本次",
+      "session": "本會話",
+      "project": "本專案",
+      "onceHint": "本次放行，下次仍詢問（預設）",
+      "sessionHint": "本會話內同類請求不再詢問（官方 always allow in session）",
+      "projectHint": "寫入專案級持久規則，重新啟動後仍生效"
+    },
+    "denyReason": {
+      "placeholder": "拒絕原因（可選，會回饋給 AI 調整方案）"
+    },
+    "workflow": {
+      "badge": "工作流審批",
+      "scriptToggle": "腳本（{{count}} 行）",
+      "noAlways": "動態工作流每次執行都需確認，無「記住」選項"
+    }
+  }
 }

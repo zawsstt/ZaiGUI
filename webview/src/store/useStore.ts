@@ -16,8 +16,8 @@ import { create } from 'zustand'
 import { onMessage, onStreamEvent, onStreamBatch, sendToJava, initBridge, isInJcef, getWorkspacePath, getInitialSessionId } from '@/ipc/bridge'
 import { parseGoalCommand } from '@/utils/goalCommand'
 import { extractTitleExcerpt } from '@/utils/titleExcerpt'
-import type { JavaResponse, SessionInfo, ZCodeMessage, StreamEvent, ModelOption, ModelManageProvider, ProviderSaveDraft, TodoItem, AgentItem, FileChangeItem, QuotaData, ModelUsageData, ToolUsageData, UsageRange, AppUsageData, AppUsageRange, ContextBreakdownItem, ThoughtLevelInfo, SubagentActivity, SubagentInfo, ToolUpdatedPayload, MemoryFileInfo, MemoryDirInfo, MemorySearchHitInfo, SkillInfo, McpServerInfo, McpToolsState, McpLogEntry, EnvStatus, BrowserClearedSite, BrowserDataOverview, AgentDef, AgentDefInput, ImageAttachmentInput, GoalState, AutoArchiveRecord, ToolPart, SlashCommand, MessagePart } from '@/types/messages'
-import { applyStreamEvent, isSubagentToolEvent, applySubagentToolEvent, markActivityOutcome, finalizeActivitiesFromNotifications, asSubagentLifecycle, asGoalTargetPayload, looksLikeQuotaError, asSteerDrainedInputs, appendSteerUserMessages } from '@/utils/streamReducer'
+import type { JavaResponse, SessionInfo, ZCodeMessage, StreamEvent, ModelOption, ModelManageProvider, ProviderSaveDraft, TodoItem, AgentItem, FileChangeItem, QuotaData, ModelUsageData, ToolUsageData, UsageRange, AppUsageData, AppUsageRange, ContextBreakdownItem, ThoughtLevelInfo, SubagentActivity, SubagentInfo, ToolUpdatedPayload, MemoryFileInfo, MemoryDirInfo, MemorySearchHitInfo, SkillInfo, McpServerInfo, McpToolsState, McpLogEntry, EnvStatus, BrowserClearedSite, BrowserDataOverview, AgentDef, AgentDefInput, ImageAttachmentInput, GoalState, AutoArchiveRecord, ToolPart, SlashCommand, MessagePart, TimelineNoticeItem, AgentInfoV2, AgentDefV2, PluginMarketItem, PluginMarketplaceInfo, HooksConfigData, BackgroundTaskItem, OffPeakTaskItem, WorkspaceHookReviewNoticeData, DwfRunItem, DwfRunEvent, DwfSavedWorkflowItem, DwfSavedInvalidEntry, DwfSavedWorkflowDetail } from '@/types/messages'
+import { applyStreamEvent, isSubagentToolEvent, applySubagentToolEvent, markActivityOutcome, finalizeActivitiesFromNotifications, asSubagentLifecycle, asGoalTargetPayload, looksLikeQuotaError, asSteerDrainedInputs, appendSteerUserMessages, applyTimelineNoticeEvent, asQueueAutoDrainChange, applyBackgroundTaskEvent, mergeBackgroundTaskSnapshot } from '@/utils/streamReducer'
 import type { TurnErrorInfo, SubagentLifecyclePayload } from '@/utils/streamReducer'
 import i18n from '@/i18n/config'
 
@@ -411,6 +411,8 @@ function sessionResetBase(): Partial<StoreState> {
     streamingMessageId: null,
     waitingSince: null,
     queuedMessages: [],
+    timelineNotices: [],
+    queueAutoDrain: null,
     steerCancelRestore: null,
     goal: null,
     todos: [],
@@ -433,6 +435,14 @@ function sessionResetBase(): Partial<StoreState> {
     // 新会话——新会话若在 plan，历史回放的 enter_plan 推断会重新置位
     planApprovalAnswer: null,
     agentPlanActive: false,
+    // DWF run 列表/事件桶绑定会话（P2）：切会话作废，面板重开时重拉
+    dwfRuns: null,
+    dwfRunsLoading: false,
+    dwfRunsError: null,
+    dwfResumeBusyRunId: null,
+    dwfResumeNotice: null,
+    dwfExpandedRunId: null,
+    dwfRunEvents: {},
   }
 }
 let reconcileProbeInFlight = false
@@ -647,6 +657,19 @@ interface StoreState {
   backgroundTasks: BackgroundTaskMap
   /** 排队消息（streaming 中 Enter 入队，回合结束自动发队头）*/
   queuedMessages: QueuedMessage[]
+  /**
+   * 会话时间线轻量提示账本（P0-2：hook_run_* / workspace_hook_review_requested /
+   * permission_resolved·denied 合成的本地卡）。独立于 messages 存放——回合结束
+   * 全量重拉替换 messages 不会冲掉；渲染经 mergeTimelineNotices 按时刻插入。
+   * 切会话清空（sessionResetBase）。
+   */
+  timelineNotices: TimelineNoticeItem[]
+  /**
+   * 输入队列自动排流开关（queue_auto_drain_changed 事件镜像，官方 v4 输入控制）：
+   * false = 服务端队列中的输入保持挂起（需授权释放）；null = 未知（未收到事件）。
+   * MessageQueue 据此显示提示条。
+   */
+  queueAutoDrain: boolean | null
   /**
    * 引导中（steer）的插队消息：v4 sendText requestedDelivery=guide 已受理、
    * 等待服务端注入运行中回合。置位：steerMessage 乐观置位；清除：steerDrained
@@ -881,10 +904,109 @@ interface StoreState {
   // 子智能体定义清单（磁盘扫描 + 发送选择；数据与 ZCode 客户端共用 agents/*.md，
   // 与 129 行运行时 agents: AgentItem[] 不同名避免冲突）
   subagentDefs: AgentDef[] | null
-  /** 输入框当前选中的子智能体（发送时消息前置 @<name>；null = 未选）*/
+  /** 输入框当前选中的子智能体（发送时消息前置 @name；null = 未选）*/
   selectedAgent: AgentDef | null
   /** 保存成功信号（写盘回包才置；AgentEditDialog 监听后关弹窗，覆盖 3s 超时提示）*/
   agentSavedSignal: { name: string; scope: string; at: number } | null
+  /**
+   * 子智能体 V2 清单（agentsScanV2：官方 profile 语义——scope 徽标/保留名/启停/
+   * 全字段面）。设置页「子智能体」数据源；null = 未扫描。输入框选择器仍用
+   * subagentDefs（V1），两套并存互不影响。
+   */
+  agentsV2: AgentInfoV2[] | null
+  agentsV2Loading: boolean
+  agentsV2Error: string | null
+  /** V2 写盘成功信号（agentsWriteV2 回包；编辑弹窗监听关窗）*/
+  agentV2SavedSignal: { name: string; scope: string; at: number } | null
+  /**
+   * 高级配置（zcodeConfigRead/Write：官方 config.json 白名单键镜像）。
+   * values 键 → JSON 值（null = 未配置，CLI 按默认）；rejected 是最近一次写入
+   * 被拒的键（行内红字提示，清空时机 = 下次保存成功或重新读取）。
+   */
+  zcodeConfig: Record<string, unknown> | null
+  zcodeConfigLoading: boolean
+  zcodeConfigError: string | null
+  zcodeConfigRejected: string[]
+  /** 最近一次写入成功时刻（保存按钮成功反馈用）*/
+  zcodeConfigSavedAt: number | null
+
+  // ============ P1-W2B 插件市场（pluginMarketList + 操作族）============
+  /** 市场清单（null = 未加载）；plugins 含已装/远端，marketplaces 为市场源 */
+  pluginMarket: { plugins: PluginMarketItem[]; marketplaces: PluginMarketplaceInfo[] } | null
+  pluginMarketLoading: boolean
+  pluginMarketError: string | null
+  /** 操作在途的 pluginId（行内按钮 loading + 防重复点击）*/
+  pluginMarketBusyId: string | null
+  /** 最近一次操作结果（面板内提示条，成功/失败带服务端 message）*/
+  pluginMarketNotice: { pluginId: string; ok: boolean; message?: string; at: number } | null
+
+  // ============ P1-W2B hooks 配置（hooksConfigRead/Write）============
+  /** 官方 HooksRuntimeConfig 形态镜像；null = 未配置（未读取/读失败/未配置）*/
+  hooksConfig: HooksConfigData | null
+  hooksConfigLoading: boolean
+  hooksConfigError: string | null
+  /** 最近一次写入成功时刻（保存按钮反馈用）*/
+  hooksConfigSavedAt: number | null
+
+  /** P1 信任审核对话（时间线卡「去审核」打开；notice 携带 workspacePath + items）*/
+  hookTrustReview: {
+    notice: WorkspaceHookReviewNoticeData
+    /** hooksTrustGrant 请求在途（按钮防重复）*/
+    grantBusy: boolean
+    /** 已发出的 grant 意图（应答 ok 后按此标记时间线卡 resolved）*/
+    pendingGrant?: boolean
+    /** 授权失败提示（面板内红字）*/
+    error?: string
+  } | null
+
+  // ============ P1-W2B 后台任务统一面板 ============
+  /** 统一账本（快照 + background_task_* 事件归并；null = 未加载）*/
+  bgTaskList: BackgroundTaskItem[] | null
+  bgTaskListLoading: boolean
+  bgTaskListError: string | null
+  /** 取消请求在途的 taskId */
+  bgTaskCancellingId: string | null
+  /** 顶栏浮层开关 */
+  bgTaskPanelOpen: boolean
+
+  // ============ P1-W2B off-peak 闲时任务 ============
+  offPeakItems: OffPeakTaskItem[] | null
+  offPeakLoading: boolean
+  offPeakError: string | null
+  offPeakCreating: boolean
+  /** 新建结果提示（面板内短文案）*/
+  offPeakNotice: string | null
+
+  // ============ P2 DWF 动态工作流 ============
+  /** 当前会话的 run 列表（dwfRunsQuery；null = 未加载）*/
+  dwfRuns: DwfRunItem[] | null
+  dwfRunsLoading: boolean
+  dwfRunsError: string | null
+  /** 顶栏浮层开关（DwfRunsPanel）*/
+  dwfRunsPanelOpen: boolean
+  /** 恢复请求在途的 runId（防重复点击）*/
+  dwfResumeBusyRunId: string | null
+  /** 恢复结果提示（面板内短文案；null = 无提示）*/
+  dwfResumeNotice: string | null
+  /** 展开事件时间线的 runId（null = 全收起）*/
+  dwfExpandedRunId: string | null
+  /** run 事件时间线（按 runId 分桶；展开行懒加载 + afterSequence 增量翻页）*/
+  dwfRunEvents: Record<string, { events: DwfRunEvent[]; hasMore: boolean; loading: boolean; error: string | null }>
+
+  /** 已保存工作流清单（dwfSavedList；null = 未加载）*/
+  dwfSavedList: DwfSavedWorkflowItem[] | null
+  /** 清单扫描出的非法条目（frontmatter 损坏等，按 path+reason 展示）*/
+  dwfSavedInvalid: DwfSavedInvalidEntry[]
+  dwfSavedLoading: boolean
+  dwfSavedError: string | null
+  /** 保存/删除/移动操作提示（面板内短文案）*/
+  dwfSavedNotice: string | null
+  /** 在途写操作条目 key（name@scope；防重复提交）*/
+  dwfSavedBusyKey: string | null
+  /** 查看中的详情（dwfSavedGet）*/
+  dwfSavedDetail: DwfSavedWorkflowDetail | null
+  dwfSavedDetailLoading: boolean
+  dwfSavedDetailError: string | null
 
   // MCP 服务器清单（设置视图「MCP」条目 = 磁盘配置 + mcp/list 状态合并）
   mcpServers: McpServerInfo[] | null
@@ -938,8 +1060,9 @@ interface StoreState {
   appUsageError: string | null
 
   // AskUserQuestion 弹窗（deadlineMs = Java 侧应答超时时刻，弹窗倒计时用；旧链路可缺省。
-  // askedAt = 事件到达时刻：永远等待模式（无 deadlineMs）下 header 的「已等待」正计时起点）
-  askUser: { requestId: string; toolName: string; questions: import('@/types/messages').AskUserQuestion[]; deadlineMs?: number; askedAt?: number } | null
+  // askedAt = 事件到达时刻：永远等待模式（无 deadlineMs）下 header 的「已等待」正计时起点。
+  // workflowQuestion = P2 DWF 标记：run 内 ResolveWorkflowQuestion 转人工的提问，渲染徽标+说明）
+  askUser: { requestId: string; toolName: string; questions: import('@/types/messages').AskUserQuestion[]; deadlineMs?: number; askedAt?: number; workflowQuestion?: boolean } | null
 
   // AskUserQuestion 回看弹窗（消息流工具卡点击打开，只读回看问题/选项/已选答案；
   // 数据为打开瞬间从工具 part 提取的快照，recognized=false 时 raw 为原文回执兜底）
@@ -964,6 +1087,10 @@ interface StoreState {
     input?: unknown
     riskLevel?: string
     deadlineMs?: number
+    /** P2 DWF：CreateWorkflow/AmendWorkflow 审批专属区块（宽容提取，可能为空壳对象）*/
+    workflow?: import('@/types/messages').DwfWorkflowApprovalInfo
+    /** P2 DWF：官方 no-always-allow 形态标记——隐藏 scope「记住」选项（仅允许/拒绝）*/
+    noAlwaysAllow?: boolean
   } | null
 
   // 本会话存在挂起中的反向请求（Java 广播，多标签同会话时无弹窗的面板也置位）——
@@ -1115,6 +1242,71 @@ interface StoreState {
   saveAgent: (scope: 'user' | 'project', agent: AgentDefInput, originalName?: string) => void
   /** 删除子智能体定义文件 */
   deleteAgent: (scope: 'user' | 'project', name: string) => void
+  // ============ 子智能体 V2（agentsScanV2 / agentsWriteV2 / agentsSetEnabledV2）============
+  /** 全量扫描（含 builtin/保留名/启停态/warnings；设置页 V2 数据源）*/
+  loadAgentsV2: () => void
+  /** V2 保存（官方 frontmatter 全字段面 + Markdown 正文；改动在新会话生效）*/
+  saveAgentV2: (scope: 'user' | 'project', agent: AgentDefV2, originalName?: string) => void
+  /** V2 启停（写 v2/agents-state.json，双向兼容官方客户端）*/
+  setAgentEnabledV2: (scope: 'user' | 'project', name: string, enabled: boolean) => void
+  /** 高级配置：读官方 config.json 白名单键（zcodeConfigRead）*/
+  loadZcodeConfig: () => void
+  /** 高级配置：批量写（zcodeConfigWrite；被拒键经 zcodeConfigRejected 回显）*/
+  writeZcodeConfig: (updates: Record<string, unknown>) => void
+  // ============ P1-W2B：插件市场 / hooks / 信任审核 / 后台任务 / off-peak ============
+  /** 拉取插件市场清单（pluginMarketList）*/
+  loadPluginMarket: () => void
+  /** 插件操作（install/uninstall/update/setEnabled/configure；成功后自动重拉清单）*/
+  pluginMarketOp: (
+    action: 'install' | 'uninstall' | 'update' | 'setEnabled' | 'configure',
+    pluginId: string,
+    opts?: { enabled?: boolean; marketplace?: string; version?: string; configJson?: string },
+  ) => void
+  /** 读 hooks 配置（hooksConfigRead → 官方 HooksRuntimeConfig 形态）*/
+  loadHooksConfig: () => void
+  /** 写 hooks 配置（整对象；hooksConfigWrite）*/
+  writeHooksConfig: (hooks: HooksConfigData) => void
+  /** 打开工作区 hooks 信任审核对话（时间线卡「去审核」）*/
+  openHookTrustReview: (notice: WorkspaceHookReviewNoticeData) => void
+  /** 关闭信任审核对话（无副作用）*/
+  closeHookTrustReview: () => void
+  /** 信任审核决定（hooksTrustGrant；ok 后时间线卡转 resolved 态）*/
+  grantHookTrust: (grant: boolean) => void
+  /** 拉取后台任务快照（silent=面板轮询不置 loading/error）*/
+  loadBgTasks: (silent?: boolean) => void
+  /** 取消后台任务（backgroundTaskCancel；应答后重拉快照对齐）*/
+  cancelBgTask: (taskId: string, sessionId?: string) => void
+  /** 顶栏后台任务浮层开关 */
+  setBgTaskPanelOpen: (open: boolean) => void
+  /** 拉取闲时任务清单（offPeakList）*/
+  loadOffPeak: () => void
+  /** 新建闲时任务（offPeakCreate；成功后重拉清单）*/
+  createOffPeak: (prompt: string, schedule?: string) => void
+  // ============ P2 DWF 动态工作流 ============
+  /** 拉取当前会话的 run 列表（dwfRunsQuery；面板打开/手动刷新触发）*/
+  loadDwfRuns: (silent?: boolean) => void
+  /** 顶栏 DWF run 浮层开关（打开即拉一次）*/
+  setDwfRunsPanelOpen: (open: boolean) => void
+  /** 展开/收起某 run 的事件时间线（null = 全收起）*/
+  setDwfExpandedRunId: (runId: string | null) => void
+  /** 拉取 run 事件时间线（dwfRunEvents；afterSequence 增量=「加载更多」）*/
+  loadDwfRunEvents: (runId: string, opts?: { more?: boolean }) => void
+  /** 清空某 run 的事件桶（行收起时释放；再次展开重拉）*/
+  clearDwfRunEvents: (runId: string) => void
+  /** 恢复可恢复 run（dwfResume；应答后重拉 run 列表对齐）*/
+  resumeDwfRun: (runId: string) => void
+  /** 拉取已保存工作流清单（dwfSavedList；设置页 workflows tab）*/
+  loadDwfSaved: () => void
+  /** 查看已保存工作流详情（dwfSavedGet）*/
+  openDwfSaved: (name: string, scope?: 'project' | 'global') => void
+  /** 关闭详情视图（无副作用）*/
+  closeDwfSaved: () => void
+  /** 改描述（dwfSavedRename，仅 description；官方协议无 rename）*/
+  renameDwfSaved: (id: string, description: string, scope?: 'project' | 'global') => void
+  /** 删除已保存工作流（dwfSavedDelete；二次确认后调用）*/
+  deleteDwfSaved: (id: string, scope?: 'project' | 'global') => void
+  /** 全局档移入项目（dwfSavedMove）*/
+  moveDwfSaved: (id: string) => void
   /** 拉取 MCP 服务器清单（mode=connect 时真实连接各服务器，慢）*/
   loadMcpServers: (mode?: 'status' | 'connect') => void
   /** 拉单台服务器的工具清单（有缓存且非 force 直接跳过；loading 中防重入）*/
@@ -1321,6 +1513,8 @@ export const useStore = create<StoreState>((set, get) => ({
   compacting: false,
   backgroundTasks: {},
   queuedMessages: [],
+  timelineNotices: [],
+  queueAutoDrain: null,
   steerPending: null,
   steerCancelRestore: null,
   steeredMessageIds: readSteerMarkers(),
@@ -1393,6 +1587,53 @@ export const useStore = create<StoreState>((set, get) => ({
   subagentDefs: null,
   selectedAgent: null,
   agentSavedSignal: null,
+  agentsV2: null,
+  agentsV2Loading: false,
+  agentsV2Error: null,
+  agentV2SavedSignal: null,
+  zcodeConfig: null,
+  zcodeConfigLoading: false,
+  zcodeConfigError: null,
+  zcodeConfigRejected: [],
+  zcodeConfigSavedAt: null,
+  // P1-W2B
+  pluginMarket: null,
+  pluginMarketLoading: false,
+  pluginMarketError: null,
+  pluginMarketBusyId: null,
+  pluginMarketNotice: null,
+  hooksConfig: null,
+  hooksConfigLoading: false,
+  hooksConfigError: null,
+  hooksConfigSavedAt: null,
+  hookTrustReview: null,
+  bgTaskList: null,
+  bgTaskListLoading: false,
+  bgTaskListError: null,
+  bgTaskCancellingId: null,
+  bgTaskPanelOpen: false,
+  offPeakItems: null,
+  offPeakLoading: false,
+  offPeakError: null,
+  offPeakCreating: false,
+  offPeakNotice: null,
+  dwfRuns: null,
+  dwfRunsLoading: false,
+  dwfRunsError: null,
+  dwfRunsPanelOpen: false,
+  dwfResumeBusyRunId: null,
+  dwfResumeNotice: null,
+  dwfExpandedRunId: null,
+  dwfRunEvents: {},
+  dwfSavedList: null,
+  dwfSavedInvalid: [],
+  dwfSavedLoading: false,
+  dwfSavedError: null,
+  dwfSavedNotice: null,
+  dwfSavedBusyKey: null,
+  dwfSavedDetail: null,
+  dwfSavedDetailLoading: false,
+  dwfSavedDetailError: null,
   skillsLoading: false,
   skillTogglingPath: null,
   skillsError: null,
@@ -2631,6 +2872,221 @@ export const useStore = create<StoreState>((set, get) => ({
 
   deleteAgent: (scope, name) => {
     sendToJava({ op: 'deleteAgent', scope, name })
+  },
+
+  // ============ 子智能体 V2 / 高级配置（P0-3 + P0-5）============
+  loadAgentsV2: () => {
+    if (get().agentsV2Loading) return
+    set({ agentsV2Loading: true, agentsV2Error: null })
+    sendToJava({ op: 'agentsScanV2' })
+  },
+
+  saveAgentV2: (scope, agent, originalName) => {
+    sendToJava({ op: 'agentsWriteV2', scope, agent, originalName })
+  },
+
+  setAgentEnabledV2: (scope, name, enabled) => {
+    // 乐观翻转（回包失败由 scan 重拉对齐），防开关点击无反馈
+    const cur = get().agentsV2
+    if (cur) {
+      set({
+        agentsV2: cur.map((a) =>
+          a.scope === scope && a.name === name ? { ...a, enabled } : a),
+      })
+    }
+    sendToJava({ op: 'agentsSetEnabledV2', scope, name, enabled })
+  },
+
+  loadZcodeConfig: () => {
+    if (get().zcodeConfigLoading) return
+    set({ zcodeConfigLoading: true, zcodeConfigError: null })
+    sendToJava({ op: 'zcodeConfigRead' })
+  },
+
+  writeZcodeConfig: (updates) => {
+    sendToJava({ op: 'zcodeConfigWrite', updates })
+  },
+
+  // ============ P1-W2B：插件市场 / hooks / 信任审核 / 后台任务 / off-peak ============
+  loadPluginMarket: () => {
+    if (get().pluginMarketLoading) return
+    set({ pluginMarketLoading: true, pluginMarketError: null })
+    sendToJava({ op: 'pluginMarketList' })
+  },
+
+  pluginMarketOp: (action, pluginId, opts) => {
+    if (get().pluginMarketBusyId) return
+    set({ pluginMarketBusyId: pluginId, pluginMarketNotice: null })
+    switch (action) {
+      case 'install':
+        sendToJava({ op: 'pluginMarketInstall', pluginId, ...(opts?.marketplace ? { marketplace: opts.marketplace } : {}), ...(opts?.version ? { version: opts.version } : {}) })
+        break
+      case 'uninstall':
+        sendToJava({ op: 'pluginMarketUninstall', pluginId })
+        break
+      case 'update':
+        sendToJava({ op: 'pluginMarketUpdate', pluginId })
+        break
+      case 'setEnabled':
+        sendToJava({ op: 'pluginMarketSetEnabled', pluginId, enabled: opts?.enabled ?? true })
+        break
+      case 'configure':
+        sendToJava({ op: 'pluginMarketConfigure', pluginId, configJson: opts?.configJson ?? '{}' })
+        break
+    }
+  },
+
+  loadHooksConfig: () => {
+    if (get().hooksConfigLoading) return
+    set({ hooksConfigLoading: true, hooksConfigError: null })
+    sendToJava({ op: 'hooksConfigRead' })
+  },
+
+  writeHooksConfig: (hooks) => {
+    sendToJava({ op: 'hooksConfigWrite', hooks })
+  },
+
+  openHookTrustReview: (notice) => {
+    set({ hookTrustReview: { notice, grantBusy: false } })
+  },
+
+  closeHookTrustReview: () => {
+    set({ hookTrustReview: null })
+  },
+
+  grantHookTrust: (grant) => {
+    const cur = get().hookTrustReview
+    // fail-closed：无事件原始载荷（畸形/旧版事件）不开发授权通道；在途防重复。
+    // request = 事件完整 payload 原样透传（Kotlin 组装官方 trustGrant 需 digest 字段）；
+    // grant=false 照常发 op（Kotlin 本地记拒、不调 CLI）
+    if (!cur || cur.grantBusy || cur.notice.rawPayload === undefined) return
+    set({ hookTrustReview: { ...cur, grantBusy: true, pendingGrant: grant, error: undefined } })
+    sendToJava({ op: 'hooksTrustGrant', request: cur.notice.rawPayload, grant })
+  },
+
+  loadBgTasks: (silent = false) => {
+    if (!silent) set({ bgTaskListLoading: true, bgTaskListError: null })
+    sendToJava({ op: 'backgroundTasksSnapshot' })
+  },
+
+  cancelBgTask: (taskId, sessionId) => {
+    if (get().bgTaskCancellingId) return
+    set({ bgTaskCancellingId: taskId })
+    sendToJava({ op: 'backgroundTaskCancel', taskId, ...(sessionId ? { sessionId } : {}) })
+  },
+
+  setBgTaskPanelOpen: (open) => {
+    set({ bgTaskPanelOpen: open })
+    // 打开即拉一次快照（轮询由面板组件驱动；关闭不拉）
+    if (open) get().loadBgTasks(true)
+  },
+
+  loadOffPeak: () => {
+    if (get().offPeakLoading) return
+    set({ offPeakLoading: true, offPeakError: null })
+    sendToJava({ op: 'offPeakList' })
+  },
+
+  createOffPeak: (prompt, schedule) => {
+    if (get().offPeakCreating) return
+    const text = prompt.trim()
+    if (!text) return
+    set({ offPeakCreating: true, offPeakNotice: null })
+    sendToJava({ op: 'offPeakCreate', prompt: text, ...(schedule && schedule.trim() ? { schedule: schedule.trim() } : {}) })
+  },
+
+  // ============ P2 DWF 动态工作流 ============
+  loadDwfRuns: (silent = false) => {
+    const sessionId = get().currentSessionId
+    if (!sessionId) return
+    if (!silent) set({ dwfRunsLoading: true, dwfRunsError: null })
+    sendToJava({ op: 'dwfRunsQuery', sessionId })
+  },
+
+  setDwfRunsPanelOpen: (open) => {
+    set({ dwfRunsPanelOpen: open })
+    // 打开即拉一次（会话内有 run 才有内容；切换会话后面板重开时重拉）
+    if (open) get().loadDwfRuns(true)
+  },
+
+  setDwfExpandedRunId: (runId) => {
+    set({ dwfExpandedRunId: runId })
+  },
+
+  loadDwfRunEvents: (runId, opts) => {
+    const sessionId = get().currentSessionId
+    if (!sessionId) return
+    const bucket = get().dwfRunEvents[runId]
+    // 已有桶且在途 → 忽略；more = 增量翻页（afterSequence = 已有最大序号）
+    if (bucket?.loading) return
+    const afterSequence = opts?.more && bucket && bucket.events.length > 0
+      ? Math.max(...bucket.events.map((e) => e.sequence))
+      : undefined
+    if (opts?.more && !afterSequence && afterSequence !== 0) return
+    set({
+      dwfRunEvents: {
+        ...get().dwfRunEvents,
+        [runId]: {
+          events: opts?.more ? (bucket?.events ?? []) : [],
+          hasMore: opts?.more ? (bucket?.hasMore ?? false) : false,
+          loading: true,
+          error: null,
+        },
+      },
+    })
+    sendToJava({ op: 'dwfRunEvents', sessionId, runId, ...(afterSequence !== undefined ? { afterSequence } : {}), limit: 50 })
+  },
+
+  clearDwfRunEvents: (runId) => {
+    const next = { ...get().dwfRunEvents }
+    delete next[runId]
+    set({ dwfRunEvents: next })
+  },
+
+  resumeDwfRun: (runId) => {
+    if (get().dwfResumeBusyRunId) return
+    const sessionId = get().currentSessionId
+    if (!sessionId) return
+    set({ dwfResumeBusyRunId: runId, dwfResumeNotice: null })
+    sendToJava({ op: 'dwfResume', sessionId, runId })
+  },
+
+  loadDwfSaved: () => {
+    if (get().dwfSavedLoading) return
+    set({ dwfSavedLoading: true, dwfSavedError: null })
+    sendToJava({ op: 'dwfSavedList' })
+  },
+
+  openDwfSaved: (name, scope) => {
+    set({ dwfSavedDetail: null, dwfSavedDetailLoading: true, dwfSavedDetailError: null })
+    sendToJava({ op: 'dwfSavedGet', id: name, ...(scope ? { scope } : {}) })
+  },
+
+  closeDwfSaved: () => {
+    set({ dwfSavedDetail: null, dwfSavedDetailLoading: false, dwfSavedDetailError: null })
+  },
+
+  renameDwfSaved: (id, description, scope) => {
+    const busyKey = `${id}@${scope ?? 'project'}`
+    if (get().dwfSavedBusyKey) return
+    const text = description.trim()
+    if (!text) return
+    set({ dwfSavedBusyKey: busyKey, dwfSavedNotice: null })
+    sendToJava({ op: 'dwfSavedRename', id, description: text, ...(scope ? { scope } : {}) })
+  },
+
+  deleteDwfSaved: (id, scope) => {
+    const busyKey = `${id}@${scope ?? 'project'}`
+    if (get().dwfSavedBusyKey) return
+    set({ dwfSavedBusyKey: busyKey, dwfSavedNotice: null })
+    sendToJava({ op: 'dwfSavedDelete', id, ...(scope ? { scope } : {}) })
+  },
+
+  moveDwfSaved: (id) => {
+    const busyKey = `${id}@global`
+    if (get().dwfSavedBusyKey) return
+    set({ dwfSavedBusyKey: busyKey, dwfSavedNotice: null })
+    sendToJava({ op: 'dwfSavedMove', id })
   },
 
   toggleSkill: (path, enabled) => {
@@ -4158,7 +4614,7 @@ export function handleResponse(
     case 'askUser':
       // AskUserQuestion 弹窗（服务器反向请求 interaction/requestUserInput）
       console.log('[store] 收到 askUser:', msg.toolName, msg.questions)
-      set({ askUser: { requestId: msg.requestId, toolName: msg.toolName, questions: msg.questions, deadlineMs: msg.deadlineMs, askedAt: Date.now() }, askUserPendingActive: true })
+      set({ askUser: { requestId: msg.requestId, toolName: msg.toolName, questions: msg.questions, deadlineMs: msg.deadlineMs, askedAt: Date.now(), workflowQuestion: msg.workflowQuestion }, askUserPendingActive: true })
       break
 
     case 'exitPlanApproval':
@@ -4179,6 +4635,9 @@ export function handleResponse(
           input: msg.input,
           riskLevel: msg.riskLevel,
           deadlineMs: msg.deadlineMs,
+          // P2 DWF：CreateWorkflow/AmendWorkflow 附加的预览与 no-always-allow 标记
+          workflow: msg.workflow,
+          noAlwaysAllow: msg.noAlwaysAllow,
         },
         askUserPendingActive: true,
       })
@@ -4814,8 +5273,263 @@ export function handleResponse(
     case 'agentDeleted': {
       // 清单同步 + 若删除的是当前选中项则取消选择
       get().loadAgents()
+      // V2 设置页已扫描过则同步重扫（agentsV2 === null 时不动，避免无谓扫描）
+      if (get().agentsV2 !== null) get().loadAgentsV2()
       const sel = get().selectedAgent
       if (sel && sel.name === msg.name) set({ selectedAgent: null })
+      break
+    }
+
+    // ============ 子智能体 V2 / 高级配置（P0-3 + P0-5）============
+
+    case 'agentsScanV2': {
+      // 扫描回包：清单落地；errors（文件级诊断）与 error 场景合并进页内提示
+      const scanErrors = msg.error
+        ?? (msg.errors?.length
+          ? msg.errors.map((e) => e.message ?? e.path ?? '').filter(Boolean).join('；') || null
+          : null)
+      set({
+        agentsV2: msg.agents ?? [],
+        agentsV2Loading: false,
+        agentsV2Error: scanErrors,
+      })
+      break
+    }
+
+    case 'agentsWriteV2':
+      if (msg.ok) {
+        // 写盘成功：置信号（编辑弹窗关窗）+ 重扫对齐
+        set({
+          agentV2SavedSignal: {
+            name: msg.name ?? '',
+            scope: msg.scope ?? '',
+            at: Date.now(),
+          },
+        })
+        // 服务端剥除/告警回执（如 project scope 的 permissionMode 被剥除）→ 提示告知
+        const writeWarns = [
+          ...(msg.sanitized?.length ? [i18n.t('agents.agentsV2.writeSanitized', { keys: msg.sanitized.join(', ') })] : []),
+          ...(msg.warnings ?? []),
+        ]
+        if (writeWarns.length > 0) set({ lastNotice: writeWarns.join('；') })
+        get().loadAgentsV2()
+      } else {
+        // 失败（code 机器可读）：错误进页内提示（弹窗保存中状态由 5s 兜底定时器解锁）
+        set({ agentsV2Error: msg.message ?? msg.error ?? null })
+      }
+      break
+
+    case 'agentsSetEnabledV2':
+      if (!msg.ok) {
+        // 乐观翻转失败：重扫拉回权威态 + 提示（先重扫再置错误——loadAgentsV2
+        // 启动时会清 agentsV2Error，反序会让错误刚落地就被抹掉）
+        get().loadAgentsV2()
+        set({ agentsV2Error: msg.message ?? msg.error ?? null })
+      }
+      break
+
+    case 'zcodeConfigRead':
+      set({
+        zcodeConfig: msg.values ?? {},
+        zcodeConfigLoading: false,
+        zcodeConfigError: null,
+        zcodeConfigRejected: [],
+      })
+      break
+
+    case 'zcodeConfigWrite': {
+      const rejected = msg.rejected ?? []
+      set({
+        zcodeConfigRejected: rejected,
+        ...(msg.ok ? { zcodeConfigSavedAt: Date.now() } : {}),
+        ...(msg.error && !msg.ok ? { zcodeConfigError: msg.error } : {}),
+      })
+      // 有键落盘（含部分拒绝场景）→ 重读回显权威值；全拒且无落盘不动旧值
+      if ((msg.applied?.length ?? 0) > 0) get().loadZcodeConfig()
+      break
+    }
+
+    // ============ P1-W2B 插件市场 ============
+    case 'pluginMarketList':
+      set({
+        pluginMarket: { plugins: msg.plugins ?? [], marketplaces: msg.marketplaces ?? [] },
+        pluginMarketLoading: false,
+        pluginMarketError: msg.error ?? null,
+      })
+      break
+
+    case 'pluginMarketInstall':
+    case 'pluginMarketUninstall':
+    case 'pluginMarketUpdate':
+    case 'pluginMarketConfigure':
+    case 'pluginMarketSetEnabled': {
+      // 操作回包：清在途 + 结果进面板提示条；成功重拉清单（启停也可带乐观翻转，重拉对齐更稳）
+      const ok = msg.ok
+      const pluginId = msg.pluginId ?? ''
+      set({
+        pluginMarketBusyId: null,
+        pluginMarketNotice: { pluginId, ok, message: msg.message, at: Date.now() },
+      })
+      if (ok) get().loadPluginMarket()
+      break
+    }
+
+    // ============ P1-W2B hooks 配置 / 信任审核 ============
+    case 'hooksConfigRead':
+      set({
+        hooksConfig: msg.hooks ?? null,
+        hooksConfigLoading: false,
+        hooksConfigError: msg.error ?? null,
+      })
+      break
+
+    case 'hooksConfigWrite':
+      set({
+        ...(msg.ok ? { hooksConfigSavedAt: Date.now(), hooksConfigError: null } : {}),
+        ...(msg.error && !msg.ok ? { hooksConfigError: msg.error } : {}),
+      })
+      // 成功后重读回显权威值（写失败保草稿，用户改后重试）
+      if (msg.ok) get().loadHooksConfig()
+      break
+
+    case 'hooksTrustGrant': {
+      const cur = get().hookTrustReview
+      if (!cur) break
+      if (!msg.ok) {
+        set({ hookTrustReview: { ...cur, grantBusy: false, error: msg.message ?? i18n.t('chat.hookTrust.grantFailed') } })
+        break
+      }
+      // 时间线卡转完成态（按 workspacePath 匹配未处理的审核卡；store 里同一对象引用也改不到
+      // ——notice 是 immutable 账本条目，走 map 重建）
+      const grant = cur.pendingGrant ?? false
+      const notices = get().timelineNotices.map((it) => {
+        const n = it.notice
+        if (it.timelineType === 'workspace_hook_review' && n.kind === 'workspace_hook_review'
+          && n.workspacePath && n.workspacePath === cur.notice.workspacePath && !n.resolved) {
+          return { ...it, notice: { ...n, resolved: (grant ? 'trusted' : 'denied') as 'trusted' | 'denied' } }
+        }
+        return it
+      })
+      set({ timelineNotices: notices, hookTrustReview: null })
+      break
+    }
+
+    // ============ P1-W2B 后台任务 ============
+    case 'backgroundTasksSnapshot': {
+      // 快照与事件增量按 taskId 归并（快照权威，事件补充未聚合项）
+      const merged = mergeBackgroundTaskSnapshot(get().bgTaskList, msg.tasks ?? [])
+      set({
+        bgTaskList: merged,
+        bgTaskListLoading: false,
+        bgTaskListError: msg.error ?? null,
+      })
+      break
+    }
+
+    case 'backgroundTaskCancel':
+      set({ bgTaskCancellingId: null })
+      // 取消结果提示（失败带服务端 message）；无论成败重拉快照对齐
+      if (!msg.ok) {
+        set({ bgTaskListError: msg.message ?? i18n.t('chat.bgTasks.cancelFailed') })
+      }
+      get().loadBgTasks(true)
+      break
+
+    // ============ P1-W2B off-peak ============
+    case 'offPeakList':
+      set({
+        offPeakItems: msg.items ?? [],
+        offPeakLoading: false,
+        offPeakError: msg.error ?? null,
+      })
+      break
+
+    case 'offPeakCreate':
+      set({ offPeakCreating: false, offPeakNotice: msg.ok ? (msg.message ?? i18n.t('settings.offpeak.created')) : (msg.message ?? i18n.t('settings.offpeak.createFailed')) })
+      if (msg.ok) get().loadOffPeak()
+      break
+
+    // ============ P2 DWF 动态工作流 ============
+    case 'dwfRunsQuery':
+      set({
+        dwfRuns: msg.ok ? (msg.runs ?? []) : (get().dwfRuns ?? []),
+        dwfRunsLoading: false,
+        dwfRunsError: msg.ok ? null : (msg.message ?? i18n.t('chat.dwfRuns.queryFailed')),
+      })
+      break
+
+    case 'dwfRunEvents': {
+      // 事件桶按 runId 归并（增量页 append；官方事件按 sequence 升序，追加即有序）
+      // 响应不带 runId（op 请求回显契约里 runId 在请求侧）——桶定位用当前 loading 中的
+      // runId；简化：回包时找 dwfRunEvents 里唯一 loading 的桶归位（一次只有一个在途）
+      const buckets = { ...get().dwfRunEvents }
+      const targetKey = Object.keys(buckets).find((k) => buckets[k]!.loading)
+      if (!targetKey) break
+      if (!msg.ok) {
+        buckets[targetKey] = { ...buckets[targetKey]!, loading: false, error: msg.message ?? i18n.t('chat.dwfRuns.eventsFailed') }
+        set({ dwfRunEvents: buckets })
+        break
+      }
+      const prev = buckets[targetKey]!
+      const incoming = msg.events ?? []
+      // 增量翻页去重防御（afterSequence 游标严格大于，正常不重叠；异常重发按 sequence 幂等）
+      const seen = new Set(prev.events.map((e) => e.sequence))
+      const merged = [...prev.events, ...incoming.filter((e) => !seen.has(e.sequence))]
+        .sort((a, b) => a.sequence - b.sequence)
+      buckets[targetKey] = { events: merged, hasMore: msg.hasMore ?? false, loading: false, error: null }
+      set({ dwfRunEvents: buckets })
+      break
+    }
+
+    case 'dwfResume':
+      set({
+        dwfResumeBusyRunId: null,
+        dwfResumeNotice: msg.ok
+          ? (msg.message ?? i18n.t('chat.dwfRuns.resumeOk'))
+          : (msg.message ?? i18n.t('chat.dwfRuns.resumeFailed')),
+      })
+      // 成败都重拉 run 列表对齐（成功后 run 转 running；失败也可能因 run 已被恢复）
+      get().loadDwfRuns(true)
+      break
+
+    case 'dwfSavedList':
+      set({
+        dwfSavedList: msg.ok ? (msg.workflows ?? []) : (get().dwfSavedList ?? []),
+        dwfSavedInvalid: msg.ok ? (msg.invalid ?? []) : (get().dwfSavedInvalid ?? []),
+        dwfSavedLoading: false,
+        dwfSavedError: msg.ok ? null : (msg.message ?? i18n.t('settings.dwf.queryFailed')),
+      })
+      break
+
+    case 'dwfSavedGet':
+      set({
+        dwfSavedDetail: msg.ok ? (msg.workflow ?? null) : null,
+        dwfSavedDetailLoading: false,
+        dwfSavedDetailError: msg.ok ? null : (msg.message ?? i18n.t('settings.dwf.detailFailed')),
+      })
+      break
+
+    case 'dwfSavedRename':
+    case 'dwfSavedDelete':
+    case 'dwfSavedMove': {
+      set({
+        dwfSavedBusyKey: null,
+        dwfSavedNotice: msg.ok
+          ? (msg.message ?? i18n.t(`settings.dwf.${msg.op === 'dwfSavedRename' ? 'renamed' : msg.op === 'dwfSavedDelete' ? 'deleted' : 'moved'}`))
+          : (msg.message ?? i18n.t('settings.dwf.operateFailed')),
+      })
+      if (msg.ok) {
+        // 写成功：清单重拉对齐；详情视图打开中同步刷新（删除即关闭，改描述重拉详情）
+        get().loadDwfSaved()
+        const st = get()
+        if (st.dwfSavedDetail) {
+          if (msg.op === 'dwfSavedDelete') set({ dwfSavedDetail: null })
+          else if (msg.op === 'dwfSavedRename') {
+            const d = st.dwfSavedDetail
+            get().openDwfSaved(d.name, d.scope === 'global' ? 'global' : 'project')
+          }
+        }
+      }
       break
     }
 
@@ -5320,6 +6034,20 @@ function handleStreamBatchDirect(
   for (const event of events) {
     if (event.type === 'session.titleUpdated') applyTitleUpdated(sessionId, event, set, get)
   }
+  // P1-W2B 后台任务统一账本：background_task_* 用父会话 sessionId 转发，账本全局
+  // （面板跨会话可见）——必须在会话过滤前归并；批量路径批末一次 set
+  {
+    let bgList = get().bgTaskList
+    let bgDirty = false
+    for (const event of events) {
+      const next = applyBackgroundTaskEvent(bgList, event)
+      if (next !== bgList) {
+        bgList = next
+        bgDirty = true
+      }
+    }
+    if (bgDirty) set({ bgTaskList: bgList })
+  }
   if (sessionId !== get().currentSessionId) {
     // 已注册子会话的原生事件流 → 实时归约成完整对话（运行中详情弹窗数据源，
     // 含 AI 文本增量；Java 全局监听器本就把所有会话事件推到了前端）
@@ -5355,11 +6083,30 @@ function handleStreamBatchDirect(
   // 本批落位的注入消息 id（徽标标记，批末统一持久化 + 进 patch）
   const steerNewIds: string[] = []
   const childKeyPatch: Record<string, string> = {}
+  // P0-2 官方轻量事件账本的批内过渡值（有变更才进 patch，引用稳定防多余重渲染）
+  let notices = get().timelineNotices
+  let noticesDirty = false
+  // queue_auto_drain_changed 的批内镜像（null = 本批未出现/畸形事件不动作）
+  let drainChanged: boolean | null = null
 
   for (const event of events) {
     // 状态变化通知（不走消息归约，直接同步 settings）
     if (event.type === 'state.updated') {
       applyStateUpdated(event, set)
+      continue
+    }
+    // P0-2 官方轻量事件（hook_run_* / workspace_hook_review_requested / permission_*）：
+    // 归约进时间线提示账本（返回原引用 = 非本族事件，继续常规分流）
+    const nextNotices = applyTimelineNoticeEvent(notices, event)
+    if (nextNotices !== notices) {
+      notices = nextNotices
+      noticesDirty = true
+      continue
+    }
+    // queue_auto_drain_changed（输入队列自动排流开关）：会话级状态镜像，批末统一提示
+    const drain = asQueueAutoDrainChange(event)
+    if (drain !== null && drain !== get().queueAutoDrain) {
+      drainChanged = drain
       continue
     }
     // 子代理生命周期通知（session.updated / kind=subagent.lifecycle）：
@@ -5600,6 +6347,15 @@ function handleStreamBatchDirect(
   }
   // 后台任务指示器（多任务并发，key = toolCallId）：本批有增删才 patch
   if (bgDirty && bgTasks) patch.backgroundTasks = bgTasks
+  // P0-2 时间线提示账本：本批有变更才 patch
+  if (noticesDirty) patch.timelineNotices = notices
+  if (drainChanged !== null) {
+    patch.queueAutoDrain = drainChanged
+    // 状态提示（不覆盖既有错误横幅；autoDrain 关闭影响服务端队列输入的自动排空）
+    if (!patch.lastError && !patch.lastNotice) {
+      patch.lastNotice = i18n.t(drainChanged ? 'chat.timeline.queueAutoDrainOn' : 'chat.timeline.queueAutoDrainOff')
+    }
+  }
   if (modeEvent) applyModeEventToPatch(modeEvent, patch, get)
   // set 前捕获（patch 已把 compacting 清 false）：压缩回合结束的判定依据
   const wasCompacting = get().compacting
@@ -5659,6 +6415,16 @@ function handleStreamEvent(
     return
   }
 
+  // P1-W2B 后台任务统一账本（同批量路径：会话过滤前归并，全局可见）
+  {
+    const cur = get().bgTaskList
+    const next = applyBackgroundTaskEvent(cur, event)
+    if (next !== cur) {
+      set({ bgTaskList: next })
+      return
+    }
+  }
+
   // 非当前会话：已注册子会话的原生事件流 → 实时归约（同批量路径）
   if (sessionId !== get().currentSessionId) {
     if (sessionId in get().childSessionKeys) {
@@ -5669,6 +6435,25 @@ function handleStreamEvent(
 
   // 看门狗心跳：当前会话有任何事件到达 = 回合活着（静默对账不会触发）
   lastStreamActivityAt = Date.now()
+
+  // P0-2 官方轻量事件（同批量路径）：hook_run_* / workspace_hook_review_requested /
+  // permission_* → 时间线提示账本；queue_auto_drain_changed → 队列开关镜像 + 提示
+  {
+    const cur = get().timelineNotices
+    const next = applyTimelineNoticeEvent(cur, event)
+    if (next !== cur) {
+      set({ timelineNotices: next })
+      return
+    }
+    const drain = asQueueAutoDrainChange(event)
+    if (drain !== null && drain !== get().queueAutoDrain) {
+      set({
+        queueAutoDrain: drain,
+        lastNotice: i18n.t(drain ? 'chat.timeline.queueAutoDrainOn' : 'chat.timeline.queueAutoDrainOff'),
+      })
+      return
+    }
+  }
 
   // ===== 工具输入大块 delta 的流式回放（同批量路径；mock/关键事件走单推）=====
   const atoms = sliceBigStreamDeltas([event])

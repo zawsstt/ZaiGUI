@@ -31,11 +31,19 @@ export function MessageQueue({ onEdit }: Props) {
   const sendQueuedNow = useStore((s) => s.sendQueuedNow)
   const sendQueuedAsSteer = useStore((s) => s.sendQueuedAsSteer)
   const steerPending = useStore((s) => s.steerPending)
+  // queue_auto_drain_changed 事件镜像：false = 服务端队列输入保持挂起（v4 输入控制）
+  const queueAutoDrain = useStore((s) => s.queueAutoDrain)
 
   if (queued.length === 0) return null
 
   return (
     <div className="message-queue">
+      {queueAutoDrain === false && (
+        <div className="message-queue__drain-hint" title={t('input.queue.autoDrainHeldTip')}>
+          <span className="codicon codicon-clock" />
+          {t('input.queue.autoDrainHeld')}
+        </div>
+      )}
       {queued.map((m, i) => {
         const imageCount = m.attachments?.length ?? 0
         return (

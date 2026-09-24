@@ -159,8 +159,120 @@ export interface TimelinePart {
   targetMessageId?: string
   anchorMessageId?: string
   anchorTurnId?: string
+  /** P0-2 官方轻量事件提示卡的载荷（hook_run / workspace_hook_review / permission）*/
+  notice?: TimelineNoticeData
   time?: { start: number; end?: number }
   [key: string]: unknown
+}
+
+// ============ P0-2 官方轻量事件 → 会话时间线提示卡 ============
+// hook_run_* / workspace_hook_review_requested / permission_requested·resolved·denied
+// 事件在官方事件流里到达（此前被丢弃），前端合成本地时间线卡可视化。
+// 解析宽容：未知字段忽略、类型不符不崩（官方源码 payload 形态为准：
+// contracts/src/events/session.events.ts + hooks/index.ts 的 HookRunLifecyclePayload）。
+
+/** hook_run_* 生命周期（官方 HookRunLifecyclePayload 的展示子集）*/
+export interface HookRunNoticeData {
+  kind: 'hook_run'
+  phase: 'started' | 'progress' | 'completed' | 'failed' | 'blocked'
+  /** 官方 hookRunId：同一次运行的 started→progress→终态合并到同一张卡 */
+  hookRunId?: string
+  /** 触发事件点（SessionStart / PreToolUse / Stop…）*/
+  hookEventName?: string
+  /** hook 展示名（descriptor.statusMessage ?? descriptor.commandDisplay ?? hookSource）*/
+  hookName?: string
+  /** 来源（user / project / plugin / internal）*/
+  sourceKind?: string
+  matcher?: string
+  toolName?: string
+  agentName?: string
+  startedAt?: number
+  durationMs?: number
+  outputBytes?: number
+  /** 官方 outcome：success / blocked / failed / cancelled / timed_out */
+  outcome?: string
+  blockReason?: string
+  errorMessage?: string
+  errorCode?: string
+  /** 最近一次事件到达时刻（progress 更新可见性用）*/
+  updatedAt: number
+}
+
+/** workspace_hook_review_requested（payload.request 的展示子集 + P1 审核所需明细）*/
+export interface WorkspaceHookReviewNoticeData {
+  kind: 'workspace_hook_review'
+  workspaceLabel?: string
+  /** 工作区标识（workspaceIdentity，信任授权 op 的 workspacePath）*/
+  workspacePath?: string
+  /** 待信任 hook 数（summary.pendingCount）*/
+  pendingCount?: number
+  hookCount?: number
+  eventCount?: number
+  sourceFileCount?: number
+  /** hooks 声明来源文件（displayPath 列表）*/
+  sourceFiles?: string[]
+  /** 待审核的 hook 明细（官方 request.items 展示子集；P1 审核对话数据源）*/
+  items?: WorkspaceHookReviewItem[]
+  /**
+   * 事件完整原始载荷（P1 契约修订：hooksTrustGrant 的 request 字段原样透传它——
+   * 官方信任授信需要 payload 内的 workspace 引用与 bundleDigest 等 digest 字段）
+   */
+  rawPayload?: unknown
+  /** P1 审核结果回写（hooksTrustGrant ok 后标记，时间线卡转完成态）*/
+  resolved?: 'trusted' | 'denied'
+}
+
+/** 官方 workspaceHookReviewRequest.items 的展示子集（审核对话逐条展示）*/
+export interface WorkspaceHookReviewItem {
+  reviewItemId: string
+  /** 触发事件（7 事件之一）*/
+  event: string
+  matcher?: string
+  /** command | process */
+  type: string
+  displayName: string
+  displayCommand: string
+  sourcePath?: string
+  resolvedTimeoutMs?: number
+  /** foreground | background */
+  executionMode?: string
+  configuredEnabled?: boolean
+}
+
+/** permission_requested / resolved / denied（权限生命周期时间线提示）
+ *  requested 与其后的 resolved/denied 按 toolCallId（兜底 requestId）合并一卡，
+ *  卡位以 requested 落点为准；无关联 id 的事件独立成卡。*/
+export interface PermissionNoticeData {
+  kind: 'permission'
+  /** 生命周期：requested（发起，等待审批）→ resolved / denied（终态就地更新）*/
+  phase?: 'requested' | 'resolved' | 'denied'
+  /** 关联 id（官方 payload 的 toolCallId 优先，兜底 requestId）*/
+  toolCallId?: string
+  requestId?: string
+  /** permission_resolved 的 decision：allow / deny / escalate / modify */
+  decision?: string
+  /** permission_denied 事件（无 decision 字段）*/
+  denied: boolean
+  toolName?: string
+  reason?: string
+  /** 最近一次事件到达时刻 */
+  updatedAt?: number
+}
+
+export type TimelineNoticeData = HookRunNoticeData | WorkspaceHookReviewNoticeData | PermissionNoticeData
+
+/**
+ * 会话时间线提示条目（本地账本，不入服务端转录——回合结束重拉不会冲掉）。
+ * 渲染经 mergeTimelineNotices 合成 marker 消息（role=assistant + timeline part），
+ * TimelineSeparator 按.timelineType 分支绘制轻量卡。
+ */
+export interface TimelineNoticeItem {
+  /** 稳定 id：hook 按 hookRunId 归并，其余按事件 seq */
+  id: string
+  sessionID: string
+  createdAt: number
+  timelineType: 'hook_run' | 'workspace_hook_review' | 'permission'
+  notice: TimelineNoticeData
 }
 
 /**
@@ -285,6 +397,193 @@ export interface SessionInfo {
   goalTarget?: boolean
 }
 
+// ============ P1-W2B 新面板数据形态（op 契约载荷）============
+
+/** 插件市场条目（pluginMarketList.plugins；installed=false 为可安装的远端插件）*/
+export interface PluginMarketItem {
+  id: string
+  name: string
+  description?: string
+  version?: string
+  enabled: boolean
+  installed: boolean
+  marketplace?: string
+  category?: string
+}
+
+/** 市场源（pluginMarketList.marketplaces）*/
+export interface PluginMarketplaceInfo {
+  name: string
+  url?: string
+}
+
+/** 官方 7 个 hook 事件名（contracts HookEventName，展示分组固定序）*/
+export const HOOK_EVENT_NAMES = [
+  'SessionStart',
+  'UserPromptSubmit',
+  'PreToolUse',
+  'PermissionRequest',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'Stop',
+] as const
+export type HookEventNameKey = (typeof HOOK_EVENT_NAMES)[number]
+
+/** 官方 HookCommandConfig（shell 运行的命令 hook）*/
+export interface HookCommandEntry {
+  type: 'command'
+  command: string
+  enabled?: boolean
+  async?: boolean
+  shell?: true | string
+  timeout?: number
+  timeoutMs?: number
+  statusMessage?: string
+}
+
+/** 官方 HookProcessConfig（spawn 进程 hook，args 数组）*/
+export interface HookProcessEntry {
+  type: 'process'
+  command: string
+  enabled?: boolean
+  args?: string[]
+  timeoutMs?: number
+  statusMessage?: string
+}
+
+export type HookConfigEntry = HookCommandEntry | HookProcessEntry
+
+/** 官方 HookMatcherConfig：matcher（工具名模式，可空）+ hooks 数组 */
+export interface HookMatcherEntry {
+  matcher?: string
+  hooks: HookConfigEntry[]
+}
+
+/** 官方 HooksRuntimeConfig 形态（hooksConfigRead/Write 的载荷）*/
+export interface HooksConfigData {
+  enabled: boolean
+  events: Partial<Record<HookEventNameKey, HookMatcherEntry[]>>
+  maxOutputBytes: number
+  timeoutMs: number
+}
+
+/** 统一后台任务条目（backgroundTasksSnapshot 与 background_task_* 事件归并的同构形态）*/
+export interface BackgroundTaskItem {
+  taskId: string
+  kind: 'agent' | 'bash' | 'workflow' | 'dynamic_workflow' | 'monitor_mcp'
+  title: string
+  status: 'running' | 'done' | 'failed'
+  startedAt?: number
+  sessionId?: string
+  /** 官方 BackgroundTaskStatus 原词（timed_out/cancelled/spawn_error/lost 等，悬停展示）*/
+  statusDetail?: string
+  /** 事件归并的最近更新时刻 */
+  updatedAt?: number
+}
+
+/** off-peak 闲时任务条目（offPeakList.items）*/
+export interface OffPeakTaskItem {
+  id: string
+  prompt: string
+  schedule?: string
+  /** 下次运行时间（ISO 字符串或 epoch 毫秒，服务端两形态都可能出现）*/
+  nextRunAt?: string | number
+  status: string
+}
+
+// ============ P2 DWF 动态工作流（官方投影字段名，与官方契约逐字一致）============
+
+/**
+ * v4/conversation/workflowRuns 的 run 摘要投影（Kotlin W3-C 原样转发，
+ * shared/zcode-protocol-v4/transport.ts v4ConversationWorkflowRunSummarySchema）：
+ *   - status 五值：completed / errored / pending / running / stopped；
+ *   - stopReason 仅 stopped 携带（user/model/provider/interrupted/superseded）；
+ *   - resumable 由 CLI 按 resume 门同一谓词算好——UI 绝不自行推导；
+ *   - label 缺席回落 runId（老 CLI 偏斜安全），updatedAt 缺席不显示时间。
+ * 宽容解析：未知字段不崩（官方投影演进时 UI 只是不展示新字段）。
+ */
+export interface DwfRunItem {
+  runId: string
+  /** 发起 run 的 CreateWorkflow 工具调用 id（老 run 缺席）*/
+  toolCallId?: string
+  /** 展示标签（服务端派生：name → 脚本首行 → runId）；缺席回落 runId */
+  label?: string
+  /** 最后更新时间（epoch 毫秒）；缺席不显示时间 */
+  updatedAt?: number
+  status?: 'completed' | 'errored' | 'pending' | 'running' | 'stopped' | string
+  stopReason?: string
+  resumedFrom?: string
+  supersededBy?: string
+  /** errored / stopped(provider|interrupted) 的结构化失败编码 */
+  failureCode?: string
+  failureMessage?: string
+  /** 是否可恢复（CLI 权威；恢复按钮的唯一判据）*/
+  resumable?: boolean
+  [k: string]: unknown
+}
+
+/**
+ * run 事件时间线条目（v4 workflowRunEvents 投影；Kotlin 原样转发）。
+ * sequence = journal 单调序号（增量加载 afterSequence 的游标）；type 为引擎事件
+ * 种类（run_started / actor_created / node_* / usage_updated / log / report /
+ * phase_entered / run_settled 等，读端按种类解释 payload）；truncated=载荷被
+ * boundDynamicWorkflowRunEventPayload 截断标记。
+ */
+export interface DwfRunEvent {
+  sequence: number
+  type: string
+  payload?: Record<string, unknown>
+  truncated?: boolean
+  [k: string]: unknown
+}
+
+/** workflows/list 的已保存工作流清单条目（官方 zcodeSavedWorkflowEntry 原样）*/
+export interface DwfSavedWorkflowItem {
+  name: string
+  description: string
+  whenToUse?: string
+  /** 参数声明（name → { type, description?, required?, default? }）*/
+  args?: Record<string, { type: string; description?: string; required?: boolean; default?: unknown }>
+  scope: 'project' | 'global' | string
+  path: string
+  /** 官方清单不含时间戳；在场（扩展/演进）才展示更新时间列 */
+  updatedAt?: string | number
+  [k: string]: unknown
+}
+
+/** workflows/list 的非法条目（frontmatter 损坏等，按 path+reason 展示）*/
+export interface DwfSavedInvalidEntry {
+  path: string
+  reason: string
+}
+
+/**
+ * workflows/get 的详情投影（官方判别联合 ok=true 分支，Kotlin 作为 workflow 整体回传）：
+ * script 为 frontmatter 之后的脚本正文（即被类型检查与执行的那一份）；
+ * mermaid 非官方字段——在场（官方扩展/内部带图）才渲染图，否则仅脚本。
+ */
+export interface DwfSavedWorkflowDetail {
+  ok: true
+  name: string
+  path: string
+  scope: 'project' | 'global' | string
+  meta: { description: string; whenToUse?: string; args?: DwfSavedWorkflowItem['args'] }
+  script: string
+  mermaid?: string
+  [k: string]: unknown
+}
+
+/**
+ * CreateWorkflow 审批数据面（W3-C 附加到 permissionRequest payload 的 workflow 字段）：
+ * 审批弹窗据此渲染专属区块（标题/描述、mermaid 预览、script 折叠全文）。
+ */
+export interface DwfWorkflowApprovalInfo {
+  title?: string
+  description?: string
+  mermaid?: string
+  script?: string
+}
+
 // ============ IPC 请求 / 响应（JS ↔ Java）============
 
 /** 外观配置（IDE 侧 PropertiesComponent 权威源；'' = 恢复主题默认/跟随 IDE）*/
@@ -296,6 +595,13 @@ export interface AppearanceConfig {
   userMsg: string
 }
 
+/**
+ * 权限应答的生效范围（P1-W2B 权限应答增强；仅允许类决策携带）：
+ * once=仅本次（默认，等价旧链路）；session=本会话记住（官方 always allow in session，
+ * 映射 sessionPermissionUpdates）；project=本项目记住（官方 permissionUpdates 持久规则）。
+ */
+export type PermissionScope = 'once' | 'session' | 'project'
+
 /** askUserResponse 请求（AskUserDialog 提交用；accept 时 answer/answers 二选一）*/
 export type AskUserResponseMsg =
   | { op: 'askUserResponse'; requestId: string; action: 'decline' }
@@ -305,6 +611,10 @@ export type AskUserResponseMsg =
       action: 'accept'
       answer?: string | string[]
       answers?: Record<string, string | string[]>
+      /** 允许类决策的生效范围（PermissionApprovalDialog 的 scope 选择；Kotlin 透传）*/
+      scope?: PermissionScope
+      /** 拒绝类决策的可选理由（透传 decision.reason，plan/workflow 反馈通道）*/
+      denyReason?: string
     }
 
 /**
@@ -460,8 +770,19 @@ export type JavaRequest =  | { op: 'askUserPendingState' }
    * AskUserQuestion 应答：单问题用 answer（原始值，多选为数组），
    * 多问题用 answers（问题文本 → 值）。zcode.cjs 端按此结构回填工具结果，
    * 整体 JSON 字符串会被服务端判定"无答案"（AI 认为用户没选）。
+   * P1-W2B 增强（向后兼容的附加可选字段）：scope=允许类决策的生效范围
+   * （permissionRequest 应答透传给 permissionUpdates/sessionPermissionUpdates）；
+   * denyReason=拒绝时的可选理由（透传 decision.reason）。
    */
-  | { op: 'askUserResponse'; requestId: string; action: 'accept' | 'decline'; answer?: string | string[]; answers?: Record<string, string | string[]> }
+  | {
+      op: 'askUserResponse'
+      requestId: string
+      action: 'accept' | 'decline'
+      answer?: string | string[]
+      answers?: Record<string, string | string[]>
+      scope?: PermissionScope
+      denyReason?: string
+    }
   | { op: 'createTab' }
   /** 会话内嵌浏览器开关（展示/收起右侧分栏，聊天区宽度恒定）*/
   | { op: 'toggleBrowserPane' }
@@ -521,6 +842,72 @@ export type JavaRequest =  | { op: 'askUserPendingState' }
   /** 调系统浏览器打开外链。无 url = 打开本项目 GitHub 仓库（设置页开源支持区块）；
    *  带 url = 网页工具卡/来源链接/markdown 链接的跳转（Java 侧 http/https 白名单二次校验）*/
   | { op: 'openExternal'; url?: string }
+  // ============ P0-3 高级配置（官方 config.json 白名单键，Kotlin ZCodeCliConfigStore）============
+  /** 读全部白名单键 → { values: { key: JSON值|null } }（null = CLI 按默认补）*/
+  | { op: 'zcodeConfigRead' }
+  /** 批量写白名单键（值 null = 删除恢复默认）→ { ok, applied, rejected } */
+  | { op: 'zcodeConfigWrite'; updates: Record<string, unknown> }
+  // ============ P0-5 子智能体 V2（官方 profile 语义对齐：fields/warnings/保留名/启停）============
+  /** 全量扫描（user + project + builtin 保留名）→ { agents: AgentInfoV2[] } */
+  | { op: 'agentsScanV2' }
+  /** 新建/更新（originalName 非空且 ≠ name = 改名）；编辑保存走全量 frontmatter+正文 */
+  | { op: 'agentsWriteV2'; scope: 'user' | 'project'; agent: AgentDefV2; originalName?: string }
+  /** 启停（官方语义：存 v2/agents-state.json，双向兼容 ZCode 客户端）*/
+  | { op: 'agentsSetEnabledV2'; scope: 'user' | 'project'; name: string; enabled: boolean }
+  // ============ P1-W2B 插件市场（plugins/* 方法族转发，Kotlin W2-C 实现）============
+  /** 插件市场清单 → { plugins, marketplaces } */
+  | { op: 'pluginMarketList' }
+  /** 安装（可选市场源与版本）→ { ok, message? } */
+  | { op: 'pluginMarketInstall'; pluginId: string; marketplace?: string; version?: string }
+  /** 卸载 → { ok, message? } */
+  | { op: 'pluginMarketUninstall'; pluginId: string }
+  /** 更新 → { ok, message? } */
+  | { op: 'pluginMarketUpdate'; pluginId: string }
+  /** 启停 → { ok, message? } */
+  | { op: 'pluginMarketSetEnabled'; pluginId: string; enabled: boolean }
+  /** 写插件配置（configJson 为插件自定义配置的 JSON 文本）→ { ok, message? } */
+  | { op: 'pluginMarketConfigure'; pluginId: string; configJson: string }
+  // ============ P1-W2B hooks 配置（官方 HooksRuntimeConfig 形态）============
+  /** 读 hooks 配置 → { hooks: HooksConfigData | null }（null = 未配置）*/
+  | { op: 'hooksConfigRead' }
+  /** 写 hooks 配置（整对象写入）→ { ok, error? } */
+  | { op: 'hooksConfigWrite'; hooks: HooksConfigData }
+  /**
+   * 工作区 hooks 信任审核决定（摘要钉扎授信写；grant=false 时 Kotlin 本地记拒不调 CLI）。
+   * request = workspace_hook_review_requested 事件的完整 payload 原样透传（内部带 workspace
+   * 引用与 bundleDigest/hookDeclarationDigest 等 digest，Kotlin 组装官方 workspace/hooks/
+   * trustGrant 调用所需）→ { ok, message? }
+   */
+  | { op: 'hooksTrustGrant'; request: unknown; grant: boolean }
+  // ============ P1-W2B 后台任务统一面板 ============
+  /** 后台任务快照（agent/bash/workflow/dynamic_workflow/monitor_mcp 聚合）*/
+  | { op: 'backgroundTasksSnapshot' }
+  /** 取消后台任务（sessionId 可选透传服务端会话定位）*/
+  | { op: 'backgroundTaskCancel'; taskId: string; sessionId?: string }
+  // ============ P1-W2B off-peak 闲时任务 ============
+  /** 闲时任务清单 → { items } */
+  | { op: 'offPeakList' }
+  /** 新建闲时任务（prompt 必填，schedule 可选计划描述）→ { ok, message? } */
+  | { op: 'offPeakCreate'; prompt: string; schedule?: string }
+  // ============ P2 DWF 动态工作流（op 契约与 Kotlin ZCodeDwfBridge 对齐，不得改名；
+  //             响应 op=请求 op 回显，失败 message 带 CLI 错误原文；
+  //             scope 可选透传：缺省 project、global 扫 ~/.zcode/workflows/）============
+  /** 按会话拉 run 列表（官方 run 投影原样）→ { ok, runs, message? } */
+  | { op: 'dwfRunsQuery'; sessionId: string; limit?: number }
+  /** run 事件时间线（afterSequence 增量游标；limit 单页上限）→ { ok, events, hasMore?, message? } */
+  | { op: 'dwfRunEvents'; sessionId: string; runId: string; afterSequence?: number; limit?: number }
+  /** 已保存工作流清单 → { ok, workflows, invalid?, dir?, message? } */
+  | { op: 'dwfSavedList'; scope?: 'project' | 'global' }
+  /** 已保存工作流详情（含脚本正文）→ { ok, workflow, message? } */
+  | { op: 'dwfSavedGet'; id: string; scope?: 'project' | 'global' }
+  /** 重命名/改描述（name≠id 会被 CLI 拒绝——协议无 rename）→ { ok, message? } */
+  | { op: 'dwfSavedRename'; id: string; name?: string; description?: string; scope?: 'project' | 'global' }
+  /** 删除已保存工作流（不可逆）→ { ok, message? } */
+  | { op: 'dwfSavedDelete'; id: string; scope?: 'project' | 'global' }
+  /** 全局档移入项目（官方 workflows/move，只此一向）→ { ok, message? } */
+  | { op: 'dwfSavedMove'; id: string }
+  /** 恢复可恢复 run（name 可选=恢复时的显示名）→ { ok, message? } */
+  | { op: 'dwfResume'; sessionId: string; runId: string; name?: string }
 
 /** 可切换的模型选项（来自 ~/.zcode/v2/config.json 的 provider 注册表）*/
 export interface ModelOption {
@@ -760,6 +1147,76 @@ export interface AgentDef {
 /** saveAgent 的写载荷（path/scope 由后端推导，无需前端携带）*/
 export type AgentDefInput = Omit<AgentDef, 'path' | 'scope'>
 
+// ============ P0-5 子智能体 V2（agentsScanV2 契约，对齐 Kotlin AgentScannerV2 / 官方 profile）============
+
+/**
+ * 官方 frontmatter 字段面（比 V1 多 background/memory/permissionMode/skills/maxTurns）。
+ * 扫描应答里 systemPrompt（Markdown 正文）也挂在 fields 下（Kotlin agentJson 实现形态）。
+ */
+export interface AgentFieldsV2 {
+  /** Markdown 正文 = 系统提示词（扫描应答形态；写入时在 agent 根上）*/
+  systemPrompt?: string
+  /** 跟随主 Agent 时缺省 */
+  model?: string
+  thoughtLevel?: string
+  /** red/blue/green/yellow/purple/orange/pink/cyan */
+  color?: string
+  /** 空/缺省 = 继承全部工具；非空 = 仅列表内工具 */
+  tools?: string[]
+  disallowedTools?: string[]
+  mcpServers?: string[]
+  skills?: string[]
+  maxTurns?: number
+  background?: boolean
+  /** 默认 true */
+  injectAgentsMd?: boolean
+  /** 官方 memory 作用域：user / project / local */
+  memory?: 'user' | 'project' | 'local'
+  /** 官方 permissionMode：auto / plan（project scope 会被 sanitize 剥除，编辑器禁用）*/
+  permissionMode?: 'auto' | 'plan'
+}
+
+/** agentsScanV2 条目（scope 徽标 / 保留名警示 / 启停 / warnings 都在这层）*/
+export interface AgentInfoV2 {
+  name: string
+  description: string
+  /** .md 绝对路径（builtin 保留名为空串）*/
+  path?: string
+  scope: 'user' | 'project'
+  /** 内置 profile（general-purpose / Explore），不可编辑删除 */
+  builtin?: boolean
+  /** 保留名占用警示（general-purpose / Explore 被用户同名覆盖）*/
+  reservedName?: boolean
+  /** 启停（官方存 ~/.zcode/v2/agents-state.json；仅 user scope 支持禁用）*/
+  enabled: boolean
+  /** 该 agent 的 permissionMode 已被官方 sanitize 剥除（project scope）*/
+  strippedBySanitize?: boolean
+  /** 解析告警（宽容：字符串或 {code,message}；Kotlin 实现为字符串数组）*/
+  warnings?: Array<string | { code?: string; message?: string }>
+  fields: Partial<AgentFieldsV2>
+}
+
+/** agentsWriteV2 的写载荷（扁平形态，对齐 Kotlin writeResponse 解析；scope/path 由后端推导）*/
+export interface AgentDefV2 {
+  name: string
+  description: string
+  /** Markdown 正文 */
+  systemPrompt: string
+  /** 其余官方字段（可选键缺省 = 不落盘）*/
+  model?: string
+  thoughtLevel?: string
+  color?: string
+  tools?: string[]
+  disallowedTools?: string[]
+  mcpServers?: string[]
+  skills?: string[]
+  maxTurns?: number
+  background?: boolean
+  injectAgentsMd?: boolean
+  memory?: 'user' | 'project' | 'local'
+  permissionMode?: 'auto' | 'plan'
+}
+
 /** 清除浏览器数据的单站点明细（cache 模式只填缓存两项；-1=页面不支持该 API）*/
 export interface BrowserClearedSite {
   url: string
@@ -989,7 +1446,7 @@ export type JavaResponse =
   | { op: 'streamEvent'; sessionId: string; event: StreamEvent }
   | { op: 'streamBatch'; sessionId: string; events: StreamEvent[] }
   | { op: 'newSession'; oldSessionId: string; sessionId: string }
-  | { op: 'askUser'; requestId: string; toolName: string; questions: AskUserQuestion[]; deadlineMs?: number }
+  | { op: 'askUser'; requestId: string; toolName: string; questions: AskUserQuestion[]; deadlineMs?: number; /** P2 DWF：run 内 ResolveWorkflowQuestion 转人工的提问标记（对话标题/样式区分）*/ workflowQuestion?: true }
   | { op: 'exitPlanApproval'; requestId: string; plan: string; deadlineMs?: number }
   /** 工具权限审批弹窗（服务端 interaction/requestPermission；应答走 askUserResponse，answer=optionId）*/
   | {
@@ -1002,6 +1459,10 @@ export type JavaResponse =
       input?: unknown
       riskLevel?: string
       deadlineMs?: number
+      /** P2 DWF（W3-C 附加字段）：CreateWorkflow 审批专属区块（标题/描述/mermaid/script）*/
+      workflow?: DwfWorkflowApprovalInfo
+      /** P2 DWF：CreateWorkflow 专属——隐藏 scope「记住」选项，仅本次允许/拒绝 */
+      noAlwaysAllow?: boolean
     }
   | { op: 'askUserPending'; active: boolean }
   | { op: 'askUserStateAck' }
@@ -1104,8 +1565,79 @@ export type JavaResponse =
   | { op: 'agents'; agents: AgentDef[] }
   | { op: 'agentSaved'; name: string; scope: string }
   | { op: 'agentDeleted'; name: string; scope: string }
+  // ============ P0-3 高级配置（请求 op 同名回包，Kotlin ZCodeCliConfigStore 契约）============
+  /** zcodeConfigRead 应答：values 按白名单键输出全部（null = 未配置走 CLI 默认）*/
+  | { op: 'zcodeConfigRead'; values: Record<string, unknown> }
+  /** zcodeConfigWrite 应答：ok=false 时 rejected 列出被拒键（行内红字提示），
+   *  applied 是已落盘键（部分拒绝时通过的部分仍已写入）*/
+  | { op: 'zcodeConfigWrite'; ok: boolean; applied?: string[]; rejected?: string[]; error?: string }
+  // ============ P0-5 子智能体 V2（请求 op 同名回包，对齐 Kotlin AgentScannerV2）============
+  /** agentsScanV2 应答：fields 内含 systemPrompt；errors 是文件级扫描诊断 */
+  | {
+      op: 'agentsScanV2'
+      agents?: AgentInfoV2[]
+      errors?: Array<{ path?: string; message?: string }>
+      restartRequired?: boolean
+      error?: string
+    }
+  /** agentsWriteV2 应答：ok=false 时 message 在编辑弹窗内提示（code 机器可读）；
+   *  成功可带 sanitized/warnings（如 project scope 的 permissionMode 被剥除）*/
+  | {
+      op: 'agentsWriteV2'
+      ok: boolean
+      name?: string
+      scope?: string
+      path?: string
+      renamedFrom?: string
+      sanitized?: string[]
+      warnings?: string[]
+      restartRequired?: boolean
+      code?: string
+      message?: string
+      error?: string
+    }
+  /** agentsSetEnabledV2 应答（失败带 message；成功由 scan 重拉对齐；官方仅 user scope 支持禁用）*/
+  | {
+      op: 'agentsSetEnabledV2'
+      ok: boolean
+      scope: string
+      name: string
+      enabled: boolean
+      restartRequired?: boolean
+      code?: string
+      message?: string
+      error?: string
+    }
   /** rpcError 存在 = mcp/list RPC 失败，servers 为磁盘配置降级清单 */
   | { op: 'mcpServers'; mode: string; servers: McpServerInfo[]; rpcError?: string }
+  // ============ P1-W2B 插件市场（请求 op 同名回显，Kotlin W2-C 契约）============
+  | { op: 'pluginMarketList'; plugins: PluginMarketItem[]; marketplaces: PluginMarketplaceInfo[]; error?: string }
+  | { op: 'pluginMarketInstall'; ok: boolean; pluginId?: string; message?: string }
+  | { op: 'pluginMarketUninstall'; ok: boolean; pluginId?: string; message?: string }
+  | { op: 'pluginMarketUpdate'; ok: boolean; pluginId?: string; message?: string }
+  | { op: 'pluginMarketSetEnabled'; ok: boolean; pluginId?: string; enabled?: boolean; message?: string }
+  | { op: 'pluginMarketConfigure'; ok: boolean; pluginId?: string; message?: string }
+  // ============ P1-W2B hooks 配置 / 信任审核 ============
+  /** hooksConfigRead 应答：hooks = 官方 HooksRuntimeConfig 形态；null = 未配置走 CLI 默认 */
+  | { op: 'hooksConfigRead'; hooks: HooksConfigData | null; error?: string }
+  | { op: 'hooksConfigWrite'; ok: boolean; error?: string }
+  | { op: 'hooksTrustGrant'; ok: boolean; message?: string }
+  // ============ P1-W2B 后台任务统一面板 ============
+  | { op: 'backgroundTasksSnapshot'; tasks: BackgroundTaskItem[]; error?: string }
+  | { op: 'backgroundTaskCancel'; ok: boolean; taskId?: string; message?: string }
+  // ============ P1-W2B off-peak 闲时任务 ============
+  | { op: 'offPeakList'; items: OffPeakTaskItem[]; error?: string }
+  | { op: 'offPeakCreate'; ok: boolean; message?: string }
+  // ============ P2 DWF 动态工作流（请求 op 同名回显，Kotlin ZCodeDwfBridge 契约）============
+  | { op: 'dwfRunsQuery'; ok: boolean; runs?: DwfRunItem[]; message?: string }
+  /** hasMore 官方字段缺省不发（前端按无更多处理）*/
+  | { op: 'dwfRunEvents'; ok: boolean; events?: DwfRunEvent[]; hasMore?: boolean; message?: string }
+  | { op: 'dwfSavedList'; ok: boolean; workflows?: DwfSavedWorkflowItem[]; invalid?: DwfSavedInvalidEntry[]; dir?: string; message?: string }
+  | { op: 'dwfSavedGet'; ok: boolean; workflow?: DwfSavedWorkflowDetail; message?: string }
+  | { op: 'dwfSavedRename'; ok: boolean; message?: string }
+  | { op: 'dwfSavedDelete'; ok: boolean; message?: string }
+  | { op: 'dwfSavedMove'; ok: boolean; message?: string }
+  | { op: 'dwfResume'; ok: boolean; message?: string }
   /** 单台服务器的工具清单（McpToolsClient 直连结果；失败只有 error）*/
   | { op: 'mcpServerTools'; name: string; tools?: McpToolInfo[]; toolCount?: number; error?: string }
   /** MCP 连接日志条目（McpLogReader 读 CLI jsonl，中文摘要已拼好）*/

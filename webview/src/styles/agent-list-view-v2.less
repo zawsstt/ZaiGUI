@@ -1,0 +1,172 @@
+// 子智能体 V2 卡片增量样式（P0-5，挂载在 skill-card / agent-card 体系之上）：
+//   - agent-v2-scope：作用域徽标着色（user 蓝 / project 紫）
+//   - agent-v2-tag：内置/保留名标签
+//   - agent-v2-switch：启停开关（agentsSetEnabledV2）
+//   - agent-v2-warnings：保留名警示条 + 扫描 warnings
+//   - agent-v2-fields：展开区的官方字段面速览
+
+@v2-user-blue: #4a9eff;
+@v2-project-purple: #b07ce8;
+@v2-warn: #e2c08d;
+@v2-danger: #ff6b6b;
+
+.agent-card--v2 {
+  &.disabled {
+    opacity: 0.62;
+  }
+
+  .agent-v2-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 0 7px;
+    border-radius: 9px;
+    font-size: 10px;
+    line-height: 17px;
+    user-select: none;
+
+    .codicon {
+      font-size: 11px;
+    }
+
+    &--user {
+      color: @v2-user-blue;
+      background: fade(@v2-user-blue, 12%);
+      border: 1px solid fade(@v2-user-blue, 35%);
+    }
+
+    &--project {
+      color: @v2-project-purple;
+      background: fade(@v2-project-purple, 12%);
+      border: 1px solid fade(@v2-project-purple, 35%);
+    }
+  }
+
+  .agent-v2-tag {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 16px;
+    user-select: none;
+
+    &--builtin {
+      color: var(--text-tertiary);
+      border: 1px solid var(--border-secondary);
+      background: var(--bg-tertiary);
+    }
+
+    &--reserved {
+      color: @v2-warn;
+      border: 1px solid fade(@v2-warn, 40%);
+      background: fade(@v2-warn, 10%);
+    }
+  }
+
+  // 启停开关（头部右侧，点击不触发卡片展开）
+  .agent-v2-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 30px;
+    height: 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-secondary);
+    background: var(--bg-tertiary);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease, border-color 0.15s ease;
+
+    &.on {
+      background: var(--button-primary);
+      border-color: var(--button-primary);
+    }
+
+    &__knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--color-button-text, #fff);
+      transition: transform 0.15s ease;
+
+      .agent-v2-switch.on & {
+        transform: translateX(14px);
+      }
+    }
+  }
+
+  // 保留名警示条 + warnings（头部与展开区之间，醒目但不阻断）
+  .agent-v2-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 12px;
+    border-top: 1px dashed var(--border-secondary);
+
+    &__item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+
+      .codicon {
+        font-size: 12px;
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: @v2-warn;
+      }
+
+      &--reserved {
+        color: @v2-warn;
+
+        .codicon {
+          color: @v2-warn;
+        }
+      }
+    }
+  }
+
+  .agent-v2-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+
+    span {
+      display: inline-flex;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-secondary);
+      background: var(--bg-tertiary);
+      font-size: 10px;
+      line-height: 16px;
+      color: var(--text-secondary);
+    }
+  }
+}
+
+.agent-list-view--v2 {
+  .agent-v2-error {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid fade(@v2-danger, 35%);
+    background: fade(@v2-danger, 8%);
+    color: @v2-danger;
+    font-size: 12px;
+  }
+
+  // 「改动将在新会话生效」提示（警示着色，区别于普通说明）
+  .agent-list-view__desc--warn {
+    color: @v2-warn;
+  }
+}
+
+// 编辑弹窗加宽（V2 字段面更全）
+.modal-content.agent-edit-dialog--v2 {
+  max-width: 640px;
+}

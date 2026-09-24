@@ -120,7 +120,7 @@
     "jumpAria": "이 메시지로 이동"
   },
   "welcome": {
-    "version": "ZCode 버전",
+    "version": "ZaiGUI 버전",
     "sendMsg": "ZCode에 메시지 보내기"
   },
   "compaction": {
@@ -136,7 +136,28 @@
     "goalNotSatisfied": "목표 미달성, 계속 진행",
     "goalIteration": "{{iteration}}회차",
     "forked": "부모 세션에서 분기됨",
-    "forkFrom": "부모 세션에서 분기됨(…{{id}})"
+    "forkFrom": "부모 세션에서 분기됨(…{{id}})",
+    "hookRun": "Hook 실행",
+    "hookProgress": "진행 중",
+    "hookBlocked": "차단됨",
+    "hookFailed": "실패",
+    "hookCompleted": "완료",
+    "workspaceHookReview": "워크스페이스 Hooks 신뢰 검토 대기",
+    "workspaceHookReviewHint": "신뢰되기 전까지 이 hooks는 실행되지 않습니다(검토 UI는 이후 버전에서 제공)",
+    "reviewPending": "신뢰 대기 {{count}}건",
+    "permissionUpdate": "권한",
+    "permissionAllowed": "허용됨",
+    "permissionDenied": "거부됨",
+    "permissionEscalate": "에스컬레이션",
+    "permissionModify": "수정 후 허용",
+    "permissionResolved": "처리됨",
+    "permissionPending": "승인 대기 중",
+    "queueAutoDrainOn": "입력 큐 자동 배출이 켜졌습니다",
+    "queueAutoDrainOff": "입력 큐 자동 배출이 꺼졌습니다(서버 보류 큐 입력은 유지)",
+    "reviewCta": "검토하기",
+    "reviewTrusted": "신뢰됨",
+    "reviewDenied": "거부됨",
+    "reviewNoPath": "이벤트에 전체 페이로드가 없어 승인할 수 없습니다"
   },
   "goal": {
     "status": {
@@ -174,5 +195,83 @@
     "confirmTitle": "이 답변에서 새 세션을 분기할까요?",
     "confirmMessage": "기록은 이 답변까지 유지되며 원본 세션은 영향을 받지 않습니다.",
     "confirmOk": "분기"
+  },
+  "bgTasks": {
+    "title": "백그라운드 작업",
+    "close": "닫기",
+    "refresh": "새로고침",
+    "loading": "백그라운드 작업 로딩 중…",
+    "empty": "백그라운드 작업 없음",
+    "emptyHint": "백그라운드 bash, 워크플로, 서브에이전트 작업이 여기에 집계됩니다",
+    "groupRunning": "실행 중",
+    "groupEnded": "종료됨",
+    "loadFailed": "백그라운드 작업 로딩 실패: {{error}}",
+    "cancel": "작업 취소",
+    "cancelFailed": "백그라운드 작업 취소 실패",
+    "gotoSession": "소속 세션으로 이동",
+    "kinds": {
+      "agent": "서브에이전트",
+      "bash": "명령",
+      "workflow": "워크플로",
+      "dynamic_workflow": "동적 워크플로",
+      "monitor_mcp": "MCP 모니터"
+    },
+    "status": {
+      "running": "실행 중",
+      "done": "완료",
+      "failed": "실패"
+    }
+  },
+  "hookTrust": {
+    "title": "워크스페이스 Hooks 신뢰 검토",
+    "close": "닫기",
+    "warn": "이 워크스페이스는 hooks(임의 명령 실행)를 선언했습니다. 명령 내용을 하나씩 확인한 후 신뢰 여부를 결정하세요. 거부해도 다른 기능에는 영향이 없으며 hooks는 실행되지 않습니다",
+    "workspace": "워크스페이스",
+    "summary": "개요",
+    "summaryValue": "hook {{hooks}}개 · 이벤트 {{events}}개 · 신뢰 대기 {{pending}}개",
+    "sourceFiles": "소스 파일",
+    "hooksSection": "검토 대상 hooks ({{count}})",
+    "noItems": "이벤트에 hooks 세부 정보가 없습니다(구버전 CLI). 설정 → Hooks에서 확인하세요",
+    "allow": "신뢰하고 허용",
+    "deny": "거부",
+    "allowHint": "신뢰하면 설정에 따라 실행됩니다(언제든 취소 가능)",
+    "denyHint": "실행하지 않은 상태 유지(fail-closed, 안전한 기본값)",
+    "grantFailed": "신뢰 검토 제출에 실패했습니다. 다시 시도하세요",
+    "matcher": "매처",
+    "entryDisabled": "이 항목 자체는 비활성화되어 있습니다"
+  },
+  "dwfRuns": {
+    "title": "동적 워크플로",
+    "close": "닫기",
+    "refresh": "새로 고침",
+    "loading": "워크플로 실행을 불러오는 중…",
+    "empty": "이 세션에 워크플로 실행이 없습니다",
+    "emptyHint": "워크플로로 시작한 작업(/workflow 또는 명시적 요청)이 여기에 표시됩니다",
+    "queryFailed": "워크플로 실행을 불러오지 못했습니다",
+    "loadingEvents": "이벤트를 불러오는 중…",
+    "noEvents": "이 실행에는 이벤트가 없습니다",
+    "eventsFailed": "이벤트를 불러오지 못했습니다",
+    "loadMore": "더 불러오기",
+    "eventsEnd": "가장 이른 이벤트까지 표시했습니다",
+    "resumable": "재개 가능",
+    "resume": "재개",
+    "resuming": "재개 중…",
+    "resumeTitle": "이 실행을 재개합니다: 완료된 단계는 캐시에서 재생되고 미완료 단계는 다시 배치됩니다",
+    "resumeOk": "재개를 제출했습니다",
+    "resumeFailed": "재개 실패",
+    "status": {
+      "running": "실행 중",
+      "completed": "완료",
+      "errored": "오류",
+      "stopped": "중지됨",
+      "pending": "대기 중"
+    },
+    "stopReason": {
+      "user": "사용자 중지",
+      "model": "모델 중지",
+      "provider": "공급자 중단",
+      "interrupted": "중단됨",
+      "superseded": "대체됨"
+    }
   }
 }

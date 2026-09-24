@@ -44,7 +44,10 @@
     "back": "Back",
     "next": "Next",
     "collapse": "Collapse",
-    "expand": "Expand"
+    "expand": "Expand",
+    "workflowBadge": "Workflow question",
+    "workflowBadgeTitle": "Escalated question from a workflow run",
+    "workflowHint": "This question was escalated from a workflow run: that subagent stays parked waiting for your answer with no timeout; the rest of the run keeps going."
   },
   "planApproval": {
     "title": "Plan Approval",
@@ -141,7 +144,24 @@
       "content": "Content"
     },
     "riskCritical": "Critical Risk",
-    "riskHigh": "High Risk"
+    "riskHigh": "High Risk",
+    "scope": {
+      "label": "Remember for",
+      "once": "Once",
+      "session": "Session",
+      "project": "Project",
+      "onceHint": "Allow this time only; ask again next time (default)",
+      "sessionHint": "Always allow in this session (official semantics)",
+      "projectHint": "Write a persistent project rule that survives restarts"
+    },
+    "denyReason": {
+      "placeholder": "Deny reason (optional, fed back to the AI)"
+    },
+    "workflow": {
+      "badge": "Workflow approval",
+      "scriptToggle": "Script ({{count}} lines)",
+      "noAlways": "Dynamic workflows ask for confirmation on every run — no \"remember\" option"
+    }
   },
   "residentPoolWarning": "Many sessions opened — nearing the server's slot limit (16). Opened sessions never auto-release; older ones may fail to load. Restart the IDE to free slots"
 }

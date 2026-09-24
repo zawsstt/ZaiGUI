@@ -851,7 +851,102 @@ function mockStreamTurn(sessionId: string): void {
 
 /** 模型管理 mock 状态（可变）：模拟 config.json 的 provider 注册表，切换写回后就地翻转 enabled */
 let _mockProviders: import('../types/messages').ModelManageProvider[] | null = null
-function mockModelProviders(): import('../types/messages').ModelManageProvider[] {
+
+// ============ P2 DWF 动态工作流 mock（可变：resume 就地翻 running、saved CRUD 落内存）============
+
+const MOCK_DWF_SCRIPT = [
+  '/** 动态工作流脚本（mock）：并行评审 + 汇总 */',
+  'phase("并行评审改动文件")',
+  'const reviews = await Promise.all(files.map((f) =>',
+  '  agent("代码评审员").ask(`评审 ${f}，输出问题清单`),',
+  '))',
+  'phase("复核并产出报告")',
+  'const confirmed = await agent("复核员").ask(`复核以下发现：${JSON.stringify(reviews)}`)',
+  'return { confirmed, files: files.length }',
+].join('\n')
+
+const MOCK_DWF_MERMAID = [
+  'flowchart LR',
+  '  p1["并行评审改动文件"] --> p2["复核并产出报告"]',
+  '  p2 -.-> r1["代码评审员"]',
+  '  p2 -.-> r2["复核员"]',
+].join('\n')
+
+/** run 列表 mock（可变；resume 成功后被恢复的 run 就地转 running）*/
+let _mockDwfRuns: import('../types/messages').DwfRunItem[] | null = null
+function mockDwfRuns(): import('../types/messages').DwfRunItem[] {
+  if (!_mockDwfRuns) {
+    _mockDwfRuns = [
+      { runId: 'dwf-mock-run-5', label: '发版检查', status: 'running', updatedAt: Date.now() - 40_000, resumable: false },
+      { runId: 'dwf-mock-run-4', label: '依赖升级巡检', status: 'stopped', stopReason: 'provider', failureCode: 'ProviderStop', failureMessage: 'provider 429 限流停驻（mock）：解决原因后可恢复续跑', updatedAt: Date.now() - 3_600_000, resumable: true },
+      { runId: 'dwf-mock-run-3', label: '并行评审改动文件', status: 'stopped', stopReason: 'user', updatedAt: Date.now() - 7_200_000, resumable: true },
+      { runId: 'dwf-mock-run-2', label: '文档站点生成', status: 'completed', updatedAt: Date.now() - 26 * 3600_000, resumable: false },
+      { runId: 'dwf-mock-run-1', status: 'errored', failureCode: 'ProviderStop', failureMessage: '脚本断言失败（mock errored 不可恢复）', updatedAt: Date.now() - 3 * 86400_000, resumable: false },
+    ]
+  }
+  return _mockDwfRuns
+}
+
+/** run 事件 journal mock：按 runId 生成固定序列（sequence 1..n，分页按 afterSequence 过滤）*/
+function mockDwfEventsFor(runId: string): import('../types/messages').DwfRunEvent[] {
+  const label = mockDwfRuns().find((r) => r.runId === runId)?.label ?? runId
+  return [
+    { sequence: 1, type: 'run-started', payload: { label, phases: ['并行评审改动文件', '复核并产出报告'] } },
+    { sequence: 2, type: 'phase-entered', payload: { name: '并行评审改动文件' } },
+    { sequence: 3, type: 'actor-created', payload: { actor: '代码评审员', ordinal: 0 } },
+    { sequence: 4, type: 'node-started', payload: { actor: '代码评审员', ordinal: 0 } },
+    { sequence: 5, type: 'node-completed', payload: { actor: '代码评审员', ordinal: 0, tokens: 41200 } },
+    { sequence: 6, type: 'log', payload: { message: '首份评审完成：3 个问题（mock）' } },
+    { sequence: 7, type: 'actor-created', payload: { actor: '复核员', ordinal: 1 } },
+    { sequence: 8, type: 'node-started', payload: { actor: '复核员', ordinal: 1 } },
+    { sequence: 9, type: 'node-completed', payload: { actor: '复核员', ordinal: 1, tokens: 18700 } },
+    { sequence: 10, type: 'phase-entered', payload: { name: '复核并产出报告' } },
+    { sequence: 11, type: 'usage-updated', payload: { spentTokens: 59900, nodesObserved: 2 } },
+    { sequence: 12, type: 'run-settled', payload: { status: 'stopped', stopReason: 'user' } },
+  ]
+}
+
+/** 已保存工作流 mock（可变：rename/delete/move 就地生效）*/
+interface MockSavedWorkflow {
+  name: string
+  description: string
+  whenToUse?: string
+  scope: 'project' | 'global'
+  path: string
+  mermaid?: string
+  updatedAt: number
+}
+let _mockDwfSaved: MockSavedWorkflow[] | null = null
+function mockDwfSaved(): MockSavedWorkflow[] {
+  if (!_mockDwfSaved) {
+    _mockDwfSaved = [
+      {
+        name: 'pr-review',
+        description: '并行评审 PR 改动文件并复核产出报告（mock，带 mermaid 阶段图）',
+        whenToUse: '评审分支全部改动、需要逐文件问题清单时',
+        scope: 'project',
+        path: 'G:/mock/.zcode/workflows/pr-review.workflow.ts',
+        mermaid: MOCK_DWF_MERMAID,
+        updatedAt: Date.now() - 2 * 86400_000,
+      },
+      {
+        name: 'release-check',
+        description: '发版前检查：测试、构建、CHANGELOG 三关（mock 项目档）',
+        scope: 'project',
+        path: 'G:/mock/.zcode/workflows/release-check.workflow.ts',
+        updatedAt: Date.now() - 9 * 86400_000,
+      },
+      {
+        name: 'dep-audit',
+        description: '依赖升级巡检与风险报告（mock 全局档，可「移入项目」）',
+        scope: 'global',
+        path: 'C:/Users/dev/.zcode/workflows/dep-audit.workflow.ts',
+        updatedAt: Date.now() - 16 * 86400_000,
+      },
+    ]
+  }
+  return _mockDwfSaved
+}function mockModelProviders(): import('../types/messages').ModelManageProvider[] {
   if (!_mockProviders) {
     _mockProviders = [
       {
@@ -1539,7 +1634,7 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
                   '<output-file>C:\\Users\\mock\\.zcode\\exec\\sess_mock\\call_mock_bash_notif-stdout.log</output-file>\n' +
                   '<status>completed</status>\n' +
                   '<summary>Background command &quot;执行完整清理并重建插件&quot; completed (exit code 0)</summary>\n' +
-                  '<result>✅ 构建完成：intellij-plugin/build/distributions/ZC-GUI-0.1.0.zip</result>\n' +
+                  '<result>✅ 构建完成：intellij-plugin/build/distributions/ZaiGUI-0.4.0.zip</result>\n' +
                   '</task-notification>',
               },
             ],
@@ -1731,7 +1826,7 @@ flowchart LR
                 body: [
                   '## 会话摘要',
                   '',
-                  '本段对话完成了 ZC-GUI 0.2.3 迭代的两项主功能：',
+                  '本段对话完成了 ZaiGUI 0.2.3 迭代的两项主功能：',
                   '',
                   '1. **提示词润色**：输入框发送按钮左侧新增润色按钮，调用当前模型生成增强版提示词，对比弹窗确认后回填。',
                   '2. **子智能体配置**：设置页新增子智能体管理（用户/项目两级作用域），与 ZCode 客户端 `~/.zcode/agents/` 数据互通；发送时经输入框顶部选择器指定子代理，消息自动加 `@name` 前缀。',
@@ -1917,6 +2012,117 @@ flowchart LR
       return { op: 'agentSaved', name: req.agent.name, scope: req.scope }
     case 'deleteAgent':
       return { op: 'agentDeleted', name: req.name, scope: req.scope }
+    case 'agentsScanV2':
+      // mock：user/project/builtin 三形态 + 保留名 + warnings + 启停各一（P0-5 验收；
+      // 形态对齐 Kotlin AgentScannerV2.scanResponse：systemPrompt 在 fields 内）
+      return {
+        op: 'agentsScanV2',
+        agents: [
+          {
+            name: 'general-purpose', description: '通用子代理（mock 内置）', path: '', scope: 'user', builtin: true,
+            reservedName: false, enabled: true, strippedBySanitize: false,
+            fields: { systemPrompt: '' },
+            warnings: [],
+          },
+          {
+            name: 'Explore', description: '只读搜索代理（mock 内置保留名）', path: '', scope: 'user', builtin: true,
+            reservedName: false, enabled: true, strippedBySanitize: false,
+            fields: {
+              systemPrompt: '', color: 'cyan',
+              tools: ['Bash', 'Glob', 'Grep', 'Read', 'WebFetch', 'WebSearch', 'TodoWrite'], injectAgentsMd: false,
+            },
+            warnings: [],
+          },
+          {
+            name: 'code-explorer', description: '只读探索代码库结构并输出调研报告', path: 'C:\\Users\\mock\\.zcode\\agents\\code-explorer.md',
+            scope: 'user', builtin: false, reservedName: false, enabled: true, strippedBySanitize: false,
+            fields: {
+              systemPrompt: '你是代码库调研专家，只读不改。',
+              color: 'cyan', injectAgentsMd: false, background: true, memory: 'user', permissionMode: 'plan', maxTurns: 12,
+            },
+            warnings: ['mock：memory 必须是 user/project/local'],
+          },
+          {
+            name: 'deploy-guard', description: '检查部署清单与端口占用（mock 项目级）', path: 'G:\\mock\\project\\.zcode\\agents\\deploy-guard.md',
+            scope: 'project', builtin: false, reservedName: false, enabled: true, strippedBySanitize: false,
+            fields: {
+              systemPrompt: '你是部署检查员。',
+              color: 'orange', model: 'GLM-5-Turbo', tools: ['Bash', 'Read'], mcpServers: ['context7'], skills: ['control-browser'],
+            },
+            warnings: [],
+          },
+          {
+            name: 'general-purpose', description: '同名覆盖内置的用户代理（mock 保留名占用）', path: 'C:\\Users\\mock\\.zcode\\agents\\general-purpose.md',
+            scope: 'user', builtin: false, reservedName: true, enabled: true, strippedBySanitize: false,
+            fields: { systemPrompt: '自定义 general-purpose 正文。', color: 'pink' },
+            warnings: [],
+          },
+        ],
+        errors: [],
+        restartRequired: true,
+      }
+    case 'agentsWriteV2':
+      // mock：扁平载荷回显；project scope 剥除 permissionMode（对齐 Kotlin writeResponse）
+      {
+        const agent = (req.agent ?? {}) as unknown as Record<string, unknown>
+        const sanitized = req.scope === 'project' && agent.permissionMode ? ['permissionMode'] : []
+        return {
+          op: 'agentsWriteV2',
+          ok: true,
+          name: String(agent.name ?? ''),
+          scope: req.scope,
+          sanitized,
+          warnings: sanitized.length > 0 ? ['project scope 的 permissionMode 已剥除不落盘（官方 sanitizeProjectAgentProfile 同语义）'] : [],
+          restartRequired: true,
+        }
+      }
+    case 'agentsSetEnabledV2':
+      // mock：project scope 拒绝（官方仅 user 支持禁用，对齐 Kotlin setEnabledResponse）
+      if (req.scope !== 'user') {
+        return { op: 'agentsSetEnabledV2', ok: false, scope: req.scope, name: req.name, enabled: req.enabled, code: 'unsupported_scope', message: '官方仅 user 作用域支持禁用' }
+      }
+      return { op: 'agentsSetEnabledV2', ok: true, scope: req.scope, name: req.name, enabled: req.enabled, restartRequired: true }
+    case 'zcodeConfigRead':
+      // mock：部分键配置、部分键走默认（null），验收「默认」徽标（P0-3）
+      return {
+        op: 'zcodeConfigRead',
+        values: {
+          'permission.mode': 'build',
+          'permission.allowedTools': null,
+          'permission.disallowedTools': null,
+          'permission.autoApproveHighRisk': false,
+          'permission.allowMediumRiskInAuto': false,
+          'toolConcurrency.maxConcurrency': 10,
+          'features.compact': true,
+          'features.rewind': true,
+          'features.subagent': true,
+          'features.memory': true,
+          'features.skill': true,
+          'features.mcp': true,
+          'skills.enabled': true,
+          'skills.includeInstructions': true,
+          'skills.metadataBudget': 20000,
+          'skills.roots': null,
+          'memory.use': true,
+          'ui.locale': 'auto',
+          'ui.theme': 'auto',
+          'logging.level': 'info',
+        },
+      }
+    case 'zcodeConfigWrite':
+      // mock：非法值键被拒（验收行内红字），其余通过
+      {
+        const updates = (req.updates ?? {}) as Record<string, unknown>
+        const rejected = Object.entries(updates)
+          .filter(([k, v]) => k === 'permission.mode' && !['auto', 'plan', 'edit', 'build', 'yolo'].includes(String(v)))
+          .map(([k]) => k)
+        return {
+          op: 'zcodeConfigWrite',
+          ok: rejected.length === 0,
+          applied: Object.keys(updates).filter((k) => !rejected.includes(k)),
+          rejected,
+        }
+      }
     case 'listMcpServers':
       // mock：stdio/http、connected/failed/disconnected/disabled、runtime 来源各形态
       return {
@@ -1989,6 +2195,179 @@ flowchart LR
     case 'gotoSession':
       // mock：跳转会话 ack（dev 无多标签宿主，仅防误报"mock 不支持 op"错误条）
       return { op: 'gotoSessionOpened' }
+    // ============ P1-W2B mock：插件市场 / hooks / 信任审核 / 后台任务 / off-peak ============
+    case 'pluginMarketList':
+      // mock：已装（启/停各一）+ 远端可安装 + 市场源
+      return {
+        op: 'pluginMarketList',
+        plugins: [
+          { id: 'browser-use', name: 'browser-use', description: '浏览器自动化（mock 已装启用）：内嵌浏览器宿主与控制技能', version: '0.5.1', enabled: true, installed: true, marketplace: 'official', category: 'automation' },
+          { id: 'metrics-helper', name: 'metrics-helper', description: '指标 skill 生成器（mock 已装停用）', version: '1.2.0', enabled: false, installed: true, marketplace: 'official', category: 'productivity' },
+          { id: 'docs-sync', name: 'docs-sync', description: '文档同步推送（mock 远端可安装）', version: '0.3.3', enabled: false, installed: false, marketplace: 'community', category: 'docs' },
+        ],
+        marketplaces: [
+          { name: 'official', url: 'https://plugins.zcode.ai/official' },
+          { name: 'community' },
+        ],
+      }
+    case 'pluginMarketInstall':
+      // mock：docs-sync 可装；其余失败（验收错误提示条）
+      if (req.pluginId === 'docs-sync') return { op: 'pluginMarketInstall', ok: true, pluginId: req.pluginId, message: '安装完成（mock）' }
+      return { op: 'pluginMarketInstall', ok: false, pluginId: req.pluginId, message: 'mock：市场源中不存在该插件' }
+    case 'pluginMarketUninstall':
+      return { op: 'pluginMarketUninstall', ok: true, pluginId: req.pluginId, message: '已卸载（mock）' }
+    case 'pluginMarketUpdate':
+      return { op: 'pluginMarketUpdate', ok: true, pluginId: req.pluginId, message: '已更新到最新（mock）' }
+    case 'pluginMarketSetEnabled':
+      return { op: 'pluginMarketSetEnabled', ok: true, pluginId: req.pluginId, enabled: req.enabled, message: req.enabled ? '已启用（mock）' : '已停用（mock）' }
+    case 'pluginMarketConfigure':
+      return { op: 'pluginMarketConfigure', ok: true, pluginId: req.pluginId, message: '配置已保存（mock）' }
+    case 'hooksConfigRead':
+      // mock：SessionStart + PreToolUse 两事件、command/process 两形态
+      return {
+        op: 'hooksConfigRead',
+        hooks: {
+          enabled: true,
+          events: {
+            SessionStart: [{ hooks: [{ type: 'command', command: 'echo session started', timeoutMs: 10000, statusMessage: '会话启动通知（mock）' }] }],
+            PreToolUse: [
+              {
+                matcher: 'Bash|Write',
+                hooks: [
+                  { type: 'process', command: 'node', args: ['guard.js', '--pre'], timeoutMs: 30000 },
+                  { type: 'command', command: 'echo before tool', enabled: false },
+                ],
+              },
+            ],
+          },
+          maxOutputBytes: 32768,
+          timeoutMs: 60000,
+        },
+      }
+    case 'hooksConfigWrite':
+      // mock：结构校验（command/process 必有非空 command），通过即 ok
+      {
+        const events = (req.hooks?.events ?? {}) as Record<string, unknown>
+        for (const arr of Object.values(events)) {
+          if (!Array.isArray(arr)) continue
+          for (const m of arr as Array<{ hooks?: Array<{ command?: string }> }>) {
+            for (const h of m.hooks ?? []) {
+              if (!h.command) return { op: 'hooksConfigWrite', ok: false, error: 'mock：hook 缺少 command' }
+            }
+          }
+        }
+        return { op: 'hooksConfigWrite', ok: true }
+      }
+    case 'hooksTrustGrant':
+      // mock：授权受理（真实语义 = 摘要钉扎授信写；grant=false 本地记拒不调 CLI）
+      return { op: 'hooksTrustGrant', ok: true }
+    case 'backgroundTasksSnapshot':
+      // mock：五类任务各一（agent 运行中 + bash 运行中 + workflow/动态工作流/监控已结束）
+      return {
+        op: 'backgroundTasksSnapshot',
+        tasks: [
+          { taskId: 'exec_mock_bash_1', kind: 'bash', title: 'npm run build', status: 'running', startedAt: Date.now() - 95_000, sessionId: 'sess_mock_1' },
+          { taskId: 'agent_mock_probe', kind: 'agent', title: '扫描 webview 目录结构并总结', status: 'running', startedAt: Date.now() - 42_000, sessionId: 'sess_mock_2' },
+          { taskId: 'wf_mock_release', kind: 'workflow', title: '发版检查工作流', status: 'done', startedAt: Date.now() - 3_600_000, sessionId: 'sess_mock_1' },
+          { taskId: 'dwf_mock_refactor', kind: 'dynamic_workflow', title: '动态重构工作流（mock）', status: 'failed', startedAt: Date.now() - 7_200_000, sessionId: 'sess_mock_2' },
+          { taskId: 'mcp_mock_watch', kind: 'monitor_mcp', title: 'MCP 服务器监控（mock）', status: 'done', startedAt: Date.now() - 300_000 },
+        ],
+      }
+    case 'backgroundTaskCancel':
+      return { op: 'backgroundTaskCancel', ok: true, taskId: req.taskId, message: '已请求取消（mock）' }
+    case 'offPeakList':
+      // mock：一条排队中 + 一条已完成
+      return {
+        op: 'offPeakList',
+        items: [
+          { id: 'opq_mock_1', prompt: '重构 utils 目录并跑全量测试（mock 闲时任务）', schedule: '夜间 02:00', nextRunAt: new Date(Date.now() + 5 * 3600_000).toISOString(), status: 'queued' },
+          { id: 'opq_mock_2', prompt: '整理 CHANGELOG 草稿（mock 已完成）', status: 'completed' },
+        ],
+      }
+    case 'offPeakCreate':
+      return { op: 'offPeakCreate', ok: true, message: '闲时任务已创建（mock）' }
+    // ============ P2 DWF 动态工作流 mock（官方投影字段名；含 resumable 失败 run 与带
+    //             mermaid 的 saved workflow，dev 验收 DwfRunsPanel / SavedWorkflowsPanel）============
+    case 'dwfRunsQuery':
+      return { op: 'dwfRunsQuery', ok: true, runs: JSON.parse(JSON.stringify(mockDwfRuns())) }
+    case 'dwfRunEvents': {
+      // journal 分页语义：sequence 严格大于 afterSequence；多取一条判 hasMore
+      const all = mockDwfEventsFor(req.runId)
+      const after = req.afterSequence ?? 0
+      const limit = req.limit ?? 50
+      const rest = all.filter((e) => e.sequence > after)
+      const page = rest.slice(0, limit)
+      return { op: 'dwfRunEvents', ok: true, events: page, hasMore: rest.length > page.length }
+    }
+    case 'dwfSavedList':
+      return {
+        op: 'dwfSavedList',
+        ok: true,
+        workflows: JSON.parse(JSON.stringify(mockDwfSaved().filter((w) => !req.scope || w.scope === req.scope))),
+        invalid: [
+          { path: 'G:/mock/.zcode/workflows/legacy.workflow.ts', reason: 'frontmatter 解析失败（mock invalid 条目）' },
+        ],
+        dir: 'G:\\mock\\.zcode\\workflows',
+      }
+    case 'dwfSavedGet': {
+      const found = mockDwfSaved().find((w) => w.name === req.id && (!req.scope || w.scope === req.scope))
+      if (!found) return { op: 'dwfSavedGet', ok: false, message: `mock：工作流不存在 ${req.id}` }
+      return {
+        op: 'dwfSavedGet',
+        ok: true,
+        workflow: {
+          ok: true,
+          name: found.name,
+          path: found.path,
+          scope: found.scope,
+          meta: { description: found.description, ...(found.whenToUse ? { whenToUse: found.whenToUse } : {}) },
+          script: `/* zcode-workflow\n * ${found.description}\n */\n${MOCK_DWF_SCRIPT}`,
+          ...(found.mermaid ? { mermaid: found.mermaid } : {}),
+        },
+      }
+    }
+    case 'dwfSavedRename': {
+      // 官方协议无 rename（name 是文件身份）：name≠id 拒绝；description 就地更新
+      if (req.name && req.name !== req.id) {
+        return { op: 'dwfSavedRename', ok: false, message: 'mock：CLI 工作流协议不支持重命名（name 是文件身份）' }
+      }
+      const found = mockDwfSaved().find((w) => w.name === req.id && (!req.scope || w.scope === req.scope))
+      if (!found) return { op: 'dwfSavedRename', ok: false, message: `mock：工作流不存在 ${req.id}` }
+      if (req.description) {
+        found.description = req.description
+        found.updatedAt = Date.now()
+      }
+      return { op: 'dwfSavedRename', ok: true, message: `已更新 ${req.id} 的描述（mock）` }
+    }
+    case 'dwfSavedDelete': {
+      const idx = mockDwfSaved().findIndex((w) => w.name === req.id && (!req.scope || w.scope === req.scope))
+      if (idx < 0) return { op: 'dwfSavedDelete', ok: false, message: `mock：工作流不存在 ${req.id}` }
+      const [removed] = mockDwfSaved().splice(idx, 1)
+      return { op: 'dwfSavedDelete', ok: true, message: `已删除 ${removed.name}（mock）` }
+    }
+    case 'dwfSavedMove': {
+      // 官方语义只此一向：全局档 → 项目档；目标已存在即拒绝
+      const found = mockDwfSaved().find((w) => w.name === req.id && w.scope === 'global')
+      if (!found) return { op: 'dwfSavedMove', ok: false, message: `mock：全局档不存在 ${req.id}` }
+      if (mockDwfSaved().some((w) => w.name === req.id && w.scope === 'project')) {
+        return { op: 'dwfSavedMove', ok: false, message: `mock：项目档已存在同名 ${req.id}` }
+      }
+      found.scope = 'project'
+      found.path = `G:/mock/.zcode/workflows/${found.name}.workflow.ts`
+      return { op: 'dwfSavedMove', ok: true, message: `已移回项目（mock）：${found.path}` }
+    }
+    case 'dwfResume': {
+      // 官方拒绝以 faultCode 表达：not_resumable（errored run 恢复必拒，验收失败提示）
+      const run = mockDwfRuns().find((r) => r.runId === req.runId)
+      if (!run) return { op: 'dwfResume', ok: false, message: `mock：run 不存在 ${req.runId}` }
+      if (!run.resumable) {
+        return { op: 'dwfResume', ok: false, message: `CLI 拒绝恢复：fault.command.workflowRunResumeRejected.not_resumable（mock）` }
+      }
+      run.status = 'running'
+      run.resumable = false
+      run.updatedAt = Date.now()
+      return { op: 'dwfResume', ok: true, message: `已提交恢复（run ${req.runId}，mock）` }
+    }
     case '__jsLog':
       // 诊断日志：桥未就绪期落 mock 时静默吞掉（mock 分支缺失会弹"mock 不支持 op"）
       return { op: '__jsLogAck' }

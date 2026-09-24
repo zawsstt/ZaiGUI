@@ -120,7 +120,7 @@
     "jumpAria": "このメッセージへ移動"
   },
   "welcome": {
-    "version": "ZCode バージョン",
+    "version": "ZaiGUI バージョン",
     "sendMsg": "ZCode にメッセージを送信"
   },
   "compaction": {
@@ -136,7 +136,28 @@
     "goalNotSatisfied": "ゴール未達成、継続中",
     "goalIteration": "第 {{iteration}} 周目",
     "forked": "親セッションからフォーク",
-    "forkFrom": "親セッションからフォーク（…{{id}}）"
+    "forkFrom": "親セッションからフォーク（…{{id}}）",
+    "hookRun": "Hook 実行",
+    "hookProgress": "実行中",
+    "hookBlocked": "ブロック",
+    "hookFailed": "失敗",
+    "hookCompleted": "完了",
+    "workspaceHookReview": "ワークスペース Hooks は信頼レビュー待ち",
+    "workspaceHookReviewHint": "信頼されるまでこれらの hooks は実行されません（レビュー UI は今後のリリースで提供）",
+    "reviewPending": "信頼待ち {{count}} 件",
+    "permissionUpdate": "権限",
+    "permissionAllowed": "許可済み",
+    "permissionDenied": "拒否済み",
+    "permissionEscalate": "エスカレーション",
+    "permissionModify": "修正して許可",
+    "permissionResolved": "処理済み",
+    "permissionPending": "承認待ち",
+    "queueAutoDrainOn": "入力キューの自動排出が有効になりました",
+    "queueAutoDrainOff": "入力キューの自動排出が無効になりました（サーバー保持のキュー入力は保留）",
+    "reviewCta": "レビューする",
+    "reviewTrusted": "信頼済み",
+    "reviewDenied": "拒否済み",
+    "reviewNoPath": "イベントに完全なペイロードがなく、承認できません"
   },
   "goal": {
     "status": {
@@ -174,5 +195,83 @@
     "confirmTitle": "この返答から新しいセッションをフォークしますか？",
     "confirmMessage": "履歴はこの返答まで保持され、元のセッションは影響を受けません。",
     "confirmOk": "フォーク"
+  },
+  "bgTasks": {
+    "title": "バックグラウンドタスク",
+    "close": "閉じる",
+    "refresh": "更新",
+    "loading": "バックグラウンドタスクを読み込み中…",
+    "empty": "バックグラウンドタスクなし",
+    "emptyHint": "バックグラウンド bash・ワークフロー・サブエージェントのタスクがここに集約されます",
+    "groupRunning": "実行中",
+    "groupEnded": "終了",
+    "loadFailed": "バックグラウンドタスクの読み込みに失敗：{{error}}",
+    "cancel": "タスクをキャンセル",
+    "cancelFailed": "バックグラウンドタスクのキャンセルに失敗",
+    "gotoSession": "所属セッションへ移動",
+    "kinds": {
+      "agent": "サブエージェント",
+      "bash": "コマンド",
+      "workflow": "ワークフロー",
+      "dynamic_workflow": "動的ワークフロー",
+      "monitor_mcp": "MCP 監視"
+    },
+    "status": {
+      "running": "実行中",
+      "done": "完了",
+      "failed": "失敗"
+    }
+  },
+  "hookTrust": {
+    "title": "ワークスペース Hooks 信頼レビュー",
+    "close": "閉じる",
+    "warn": "このワークスペースは hooks（任意コマンド実行）を宣言しています。コマンド内容を確認してから信頼するか判断してください。拒否しても他の機能に影響せず、hooks は実行されません",
+    "workspace": "ワークスペース",
+    "summary": "概要",
+    "summaryValue": "hook {{hooks}} 件 · イベント {{events}} 個 · 信頼待ち {{pending}} 件",
+    "sourceFiles": "ソースファイル",
+    "hooksSection": "レビュー対象 hooks（{{count}}）",
+    "noItems": "イベントに hooks 詳細がありません（旧 CLI）。設定 → Hooks で確認できます",
+    "allow": "信頼して許可",
+    "deny": "拒否",
+    "allowHint": "信頼すると設定に従って実行されます（いつでも取り消せます）",
+    "denyHint": "実行しないまま維持（fail-closed、安全な既定）",
+    "grantFailed": "信頼レビューの送信に失敗しました。再試行してください",
+    "matcher": "マッチャー",
+    "entryDisabled": "このエントリ自体は無効です"
+  },
+  "dwfRuns": {
+    "title": "動的ワークフロー",
+    "close": "閉じる",
+    "refresh": "更新",
+    "loading": "ワークフロー実行を読み込み中…",
+    "empty": "このセッションにワークフロー実行はありません",
+    "emptyHint": "ワークフローで開始したタスク（/workflow または明示的な依頼）はここに表示されます",
+    "queryFailed": "ワークフロー実行の読み込みに失敗しました",
+    "loadingEvents": "イベントを読み込み中…",
+    "noEvents": "この実行にイベントはありません",
+    "eventsFailed": "イベントの読み込みに失敗しました",
+    "loadMore": "さらに読み込む",
+    "eventsEnd": "最初のイベントまで表示しました",
+    "resumable": "再開可能",
+    "resume": "再開",
+    "resuming": "再開中…",
+    "resumeTitle": "この実行を再開：完了ステップはキャッシュから再生し、未完了ステップは再配送されます",
+    "resumeOk": "再開を送信しました",
+    "resumeFailed": "再開に失敗しました",
+    "status": {
+      "running": "実行中",
+      "completed": "完了",
+      "errored": "エラー",
+      "stopped": "停止",
+      "pending": "待機中"
+    },
+    "stopReason": {
+      "user": "ユーザー停止",
+      "model": "モデル停止",
+      "provider": "プロバイダー停止",
+      "interrupted": "中断",
+      "superseded": "置き換え済み"
+    }
   }
 }

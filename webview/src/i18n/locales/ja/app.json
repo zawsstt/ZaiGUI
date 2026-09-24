@@ -44,7 +44,10 @@
     "back": "前へ",
     "next": "次へ",
     "collapse": "折りたたむ",
-    "expand": "展開"
+    "expand": "展開",
+    "workflowBadge": "ワークフロー質問",
+    "workflowBadgeTitle": "ワークフロー実行からのエスカレーション質問",
+    "workflowHint": "ワークフロー実行中に人間への質問として引き継がれました：当該サブエージェントはタイムアウトなしで回答を待ち続け、他のステップは並行して進行します。"
   },
   "planApproval": {
     "title": "プラン承認",
@@ -106,5 +109,57 @@
     "credsMissing": "設定ファイルが存在しません：{{arg}}（ZCode クライアントを最新版にアップデートして再ログイン、または API キー型モデルを追加後に再検査してください）",
     "credsInvalid": "設定ファイルに利用可能な資格情報がありません：{{arg}}（アカウントログインの資格情報は暗号化保存。ZCode クライアントを最新版にアップデートして再ログイン、または API キー型モデルを追加後に再検査してください）"
   },
-  "residentPoolWarning": "セッションを連続で開いているためスロット上限（16）に接近中：開いたセッションは自動解放されず、古い履歴は読み込みに失敗する可能性があります。IDEを再起動してスロットを解放してください"
+  "residentPoolWarning": "セッションを連続で開いているためスロット上限（16）に接近中：開いたセッションは自動解放されず、古い履歴は読み込みに失敗する可能性があります。IDEを再起動してスロットを解放してください",
+  "permissionApproval": {
+    "title": "ツール実行承認",
+    "highRisk": "高リスク",
+    "moreFields": "他 {{count}} 個のパラメータは非表示",
+    "options": {
+      "allow_once": "一度だけ許可",
+      "allow_project": "このプロジェクトでは常に許可",
+      "deny": "拒否"
+    },
+    "optionDesc": {
+      "allow_project": "このプロジェクトでは同種のリクエストを再確認しません",
+      "allow_once": "今回のみ許可、次回も確認します"
+    },
+    "reasons": {
+      "criticalRisk": "重大リスク操作には明示的な承認が必要です",
+      "highRisk": "高リスク操作には明示的な承認が必要です",
+      "sideEffect": "副作用のある操作のため承認が必要です",
+      "toolRequires": "ツール {{tool}} は承認後に実行されます",
+      "mcpExternal": "MCP ツール {{tool}} は外部サーバー経由で実行されるため承認が必要です"
+    },
+    "fields": {
+      "command": "コマンド",
+      "cmd": "コマンド",
+      "description": "説明",
+      "file_path": "ファイルパス",
+      "filePath": "ファイルパス",
+      "path": "パス",
+      "url": "URL",
+      "query": "クエリ",
+      "pattern": "パターン",
+      "content": "内容"
+    },
+    "riskCritical": "重大リスク",
+    "riskHigh": "高リスク",
+    "scope": {
+      "label": "記憶範囲",
+      "once": "今回のみ",
+      "session": "このセッション",
+      "project": "このプロジェクト",
+      "onceHint": "今回のみ許可。次回も再度確認（既定）",
+      "sessionHint": "このセッションでは同種のリクエストを再確認しない（公式 always allow in session）",
+      "projectHint": "プロジェクト単位の永続ルールに書き込み、再起動後も有効"
+    },
+    "denyReason": {
+      "placeholder": "拒否理由（任意、AI にフィードバックされます）"
+    },
+    "workflow": {
+      "badge": "ワークフロー承認",
+      "scriptToggle": "スクリプト（{{count}} 行）",
+      "noAlways": "動的ワークフローは実行のたびに確認が必要です（「記憶」選択はありません）"
+    }
+  }
 }

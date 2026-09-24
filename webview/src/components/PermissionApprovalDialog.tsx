@@ -8,13 +8,26 @@
  *
  * 选项由服务端生成（zcode.cjs t5()：allow_once / allow_project / deny），
  * 本组件只渲染 kind/name/description，不硬编码选项语义——服务端加选项自动生效。
+ *
+ * P1-W2B 应答增强（向后兼容的附加字段，Kotlin 透传给 permissionUpdates/
+ * sessionPermissionUpdates/decision.reason）：允许类决策携带 scope 选择
+ * （once=仅本次 / session=本会话记住，官方 always allow in session /
+ * project=本项目记住）；拒绝类决策可选填 denyReason（plan/workflow 反馈通道）。
+ *
+ * P2 DWF（W3-B）CreateWorkflow/AmendWorkflow 特殊视图：payload.workflow 在场
+ * （title/description/mermaid/script 宽容提取，至少一字段才渲染区块）时展示
+ * 专属预览（名称、说明、mermaid 图、script 折叠代码块）；noAlwaysAllow=true
+ * 隐藏 scope 记忆选择器（官方 no-always-allow 形态，仅允许一次/拒绝）。
  */
 
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PermissionOption } from '@/types/messages'
+import type { DwfWorkflowApprovalInfo, PermissionOption, PermissionScope } from '@/types/messages'
 import { sendToJava } from '@/ipc/bridge'
 import { DialogCountdown } from './DialogCountdown'
+import { MermaidBlock } from './MermaidBlock'
 import '../styles/permission-dialog.less'
+import '../styles/dwf-panel.less'
 
 interface Props {
   requestId: string
@@ -26,6 +39,10 @@ interface Props {
   riskLevel?: string
   /** Java 侧应答超时时刻（epoch 毫秒）*/
   deadlineMs?: number
+  /** P2 DWF：CreateWorkflow/AmendWorkflow 预览（宽容提取；至少一字段才渲染区块）*/
+  workflow?: DwfWorkflowApprovalInfo
+  /** P2 DWF：官方 no-always-allow 形态标记——隐藏 scope 记忆选择器 */
+  noAlwaysAllow?: boolean
   onClose: () => void
 }
 
@@ -83,6 +100,48 @@ function localizeReason(reason: string, t: ReturnType<typeof useTranslation>['t'
   return reason
 }
 
+/** CreateWorkflow 审批专属区块：徽标 + 名称 + 说明 + mermaid 预览 + script 折叠代码块 */
+function WorkflowApprovalBlock({ workflow }: { workflow: DwfWorkflowApprovalInfo }) {
+  const { t } = useTranslation()
+  const [scriptOpen, setScriptOpen] = useState(false)
+  const mermaid = typeof workflow.mermaid === 'string' ? workflow.mermaid.trim() : ''
+  const script = typeof workflow.script === 'string' ? workflow.script : ''
+
+  return (
+    <div className="dwf-approval">
+      <span className="dwf-approval__badge">
+        <span className="codicon codicon-repo-forked" /> {t('app.permissionApproval.workflow.badge')}
+      </span>
+      {workflow.title && <div className="dwf-approval__title">{workflow.title}</div>}
+      {workflow.description && <div className="dwf-approval__desc">{workflow.description}</div>}
+      {mermaid && (
+        <div className="dwf-approval__mermaid">
+          <MermaidBlock code={mermaid} />
+        </div>
+      )}
+      {script && (
+        <>
+          <button
+            type="button"
+            className="dwf-approval__script-toggle"
+            aria-expanded={scriptOpen}
+            onClick={() => setScriptOpen((v) => !v)}
+          >
+            <span className={`codicon codicon-chevron-${scriptOpen ? 'down' : 'right'}`} />
+            {t('app.permissionApproval.workflow.scriptToggle', { count: script.split('\n').length })}
+          </button>
+          {scriptOpen && (
+            <div className="dwf-approval__script">
+              <pre><code>{script}</code></pre>
+            </div>
+          )}
+        </>
+      )}
+      <div className="dwf-approval__no-always">{t('app.permissionApproval.workflow.noAlways')}</div>
+    </div>
+  )
+}
+
 export function PermissionApprovalDialog({
   requestId,
   toolName,
@@ -91,12 +150,26 @@ export function PermissionApprovalDialog({
   input,
   riskLevel,
   deadlineMs,
+  workflow,
+  noAlwaysAllow,
   onClose,
 }: Props) {
   const { t } = useTranslation()
   const rows = summarizeInput(input)
   const shown = rows.slice(0, MAX_FIELDS)
   const restCount = rows.length - shown.length
+
+  // P1-W2B 应答增强：scope（允许类生效范围）与 denyReason（拒绝理由）的本地草稿
+  const [scope, setScope] = useState<PermissionScope>('once')
+  const [denyReason, setDenyReason] = useState('')
+  const hasAllowOpt = options.some((o) => o.kind.startsWith('allow') || o.optionId.startsWith('allow'))
+  const hasDenyOpt = options.some((o) => o.kind === 'deny' || o.optionId === 'deny')
+  // P2 DWF：workflow 预览至少一字段才渲染（Kotlin 宽容提取失败时是空壳对象，
+  // 渲染空区块只会误导——没有预览的 CreateWorkflow 审批退回普通表单）
+  const hasWorkflowPreview = !!(workflow && (workflow.title || workflow.description || workflow.mermaid || workflow.script))
+  // noAlwaysAllow：官方 no-always-allow 形态（CreateWorkflow/AmendWorkflow 在 legacy
+  // v3 wire 上被裁成 allow_once/deny）——隐藏「记住范围」（记住无从谈起）
+  const showScope = hasAllowOpt && !noAlwaysAllow
 
   /** 服务端 optionId → 本地化按钮文案（allow_once/allow_project/deny 为稳定枚举；
    *  未知 optionId（服务端扩展选项）fallback 服务端原文）*/
@@ -126,7 +199,17 @@ export function PermissionApprovalDialog({
   })
 
   const handleChoose = (opt: PermissionOption) => {
-    sendToJava({ op: 'askUserResponse', requestId, action: 'accept', answer: opt.optionId })
+    // P1-W2B 附加字段（向后兼容）：允许类带 scope（含显式 once）；拒绝类带非空 denyReason
+    const isAllow = opt.kind.startsWith('allow') || opt.optionId.startsWith('allow')
+    const isDeny = opt.kind === 'deny' || opt.optionId === 'deny'
+    sendToJava({
+      op: 'askUserResponse',
+      requestId,
+      action: 'accept',
+      answer: opt.optionId,
+      ...(isAllow ? { scope } : {}),
+      ...(isDeny && denyReason.trim() !== '' ? { denyReason: denyReason.trim() } : {}),
+    })
     onClose()
   }
 
@@ -150,6 +233,9 @@ export function PermissionApprovalDialog({
 
         <div className="perm-dialog__body">
           {reason && <div className="perm-dialog__reason">{localizeReason(reason, t)}</div>}
+          {/* P2 DWF：CreateWorkflow/AmendWorkflow 专属预览（mermaid 图 + script 折叠代码块），
+              排在普通输入摘要之前——脚本预览是这次审批的核心决策依据 */}
+          {hasWorkflowPreview && workflow && <WorkflowApprovalBlock workflow={workflow} />}
           {shown.length > 0 && (
             <div className="perm-dialog__input">
               {shown.map((row) => (
@@ -161,6 +247,42 @@ export function PermissionApprovalDialog({
               {restCount > 0 && (
                 <div className="perm-dialog__input-more">{t('app.permissionApproval.moreFields', { count: restCount })}</div>
               )}
+            </div>
+          )}
+          {/* P1-W2B：允许类决策的生效范围（once/session/project，官方三档语义）；
+              P2 DWF noAlwaysAllow=true 时隐藏（CreateWorkflow 仅允许/拒绝）*/}
+          {showScope && (
+            <div className="perm-dialog__scope" role="radiogroup" aria-label={t('app.permissionApproval.scope.label')}>
+              <span className="perm-dialog__scope-label">{t('app.permissionApproval.scope.label')}</span>
+              <div className="perm-dialog__scope-options">
+                {(['once', 'session', 'project'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    role="radio"
+                    aria-checked={scope === s}
+                    className={`perm-dialog__scope-opt ${scope === s ? 'active' : ''}`}
+                    onClick={() => setScope(s)}
+                    title={t(`app.permissionApproval.scope.${s}Hint`)}
+                  >
+                    {t(`app.permissionApproval.scope.${s}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* P1-W2B：拒绝理由（可选，透传 decision.reason 反馈给 AI）*/}
+          {hasDenyOpt && (
+            <div className="perm-dialog__deny-reason">
+              <input
+                type="text"
+                className="perm-dialog__deny-input"
+                value={denyReason}
+                placeholder={t('app.permissionApproval.denyReason.placeholder')}
+                spellCheck={false}
+                maxLength={500}
+                onChange={(e) => setDenyReason(e.target.value)}
+              />
             </div>
           )}
         </div>

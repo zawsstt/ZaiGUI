@@ -1,0 +1,273 @@
+// 高级配置（设置页「高级」tab，P0-3）：官方 config.json 白名单键读写面板。
+// 视觉对齐 other-settings / basic-settings 体系（section + field-header + hint）。
+
+.advanced-settings {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--border-secondary);
+  }
+
+  &__section {
+    max-width: 640px;
+  }
+
+  &__title {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__desc {
+    margin: 0 0 14px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  &__loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    justify-content: center;
+  }
+
+  &__error {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    background: rgba(255, 107, 107, 0.1);
+    color: #ff6b6b;
+    font-size: 12px;
+  }
+
+  &__group {
+    margin-bottom: 14px;
+  }
+
+  &__group-header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 0 6px;
+    border-bottom: 1px solid var(--border-secondary);
+    margin-bottom: 4px;
+
+    .codicon {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+  }
+
+  &__group-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 2px;
+    border-radius: 6px;
+    min-height: 34px;
+
+    &:hover {
+      background: rgba(128, 128, 128, 0.05);
+    }
+
+    &.rejected {
+      background: rgba(255, 107, 107, 0.07);
+    }
+  }
+
+  &__row-label {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  &__row-default {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: 8px;
+    border: 1px solid var(--border-secondary);
+    color: var(--text-tertiary);
+    font-size: 10px;
+    line-height: 15px;
+    user-select: none;
+  }
+
+  &__row-control {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  &__row-error {
+    flex-shrink: 0;
+    color: #ff6b6b;
+    font-size: 11px;
+  }
+
+  // 开关（结构对齐 setting-toggle 的胶囊形态）
+  &__switch {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    border-radius: 9px;
+    border: 1px solid var(--border-secondary);
+    background: var(--bg-tertiary);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease, border-color 0.15s ease;
+
+    &.on {
+      background: var(--button-primary);
+      border-color: var(--button-primary);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-button-text, #fff);
+    transition: transform 0.15s ease;
+
+    .advanced-settings__switch.on & {
+      transform: translateX(16px);
+    }
+  }
+
+  &__select,
+  &__number,
+  &__list {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-secondary);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 12px;
+    min-width: 90px;
+
+    &:focus {
+      outline: none;
+      border-color: var(--button-primary);
+    }
+  }
+
+  &__number {
+    width: 100px;
+    text-align: right;
+  }
+
+  // 字符串列表键（allowedTools / disallowedTools / skills.roots）：逗号分隔文本框
+  &__list {
+    width: 220px;
+    text-align: left;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-secondary);
+  }
+
+  &__actions-spacer {
+    flex: 1;
+  }
+
+  &__saved {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #4ec98a;
+    font-size: 12px;
+  }
+
+  &__rejected-summary {
+    color: #ff6b6b;
+    font-size: 11px;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-secondary);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--button-primary);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &--primary {
+      background: var(--button-primary);
+      border-color: var(--button-primary);
+      color: var(--color-button-text, #fff);
+
+      &:hover:not(:disabled) {
+        opacity: 0.9;
+      }
+    }
+  }
+
+  &__hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 10px;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    line-height: 1.6;
+
+    .codicon {
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+  }
+}

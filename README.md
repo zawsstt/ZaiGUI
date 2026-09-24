@@ -2,7 +2,7 @@
 
 # ZaiGUI
 
-<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZaiGUI" />
+<img src="logo/zaigui-logo.png" width="120" height="120" alt="ZaiGUI" />
 
 **简体中文** · [English](README.en.md)
 
@@ -65,58 +65,47 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 
 ## 界面预览
 
-**内嵌浏览器 · browser-use 宿主（复刻 ZCode 客户端的亮点能力）**
+（以下均为 ZaiGUI 0.4.0 实拍界面，开发模式 + mock 演示数据，与 IDE 内渲染完全一致）
 
-![内嵌浏览器：聊天区右侧分栏，AI 的 browser-use 工具直接驱动这方浏览器](docs/screenshots/embedded-browser.png)
+**对话与子代理**
 
-Header 地球按钮在聊天区右侧展开浏览器分栏（上图）：工具条带后退 / 前进 / 刷新 / 地址栏 / 自由尺寸 / DevTools / 外部打开，多 tab 全局共享、跨会话沿用，宽度可拖拽调整、收起后页面保留。
-
-它不只是一个内置浏览器——插件实现了 ZCode app-server 的 **browser-use 宿主协议**（`interaction/browserList` / `browserExecute` 反向请求），AI 调用 browser-use 工具时**零配置**落到这方 JCEF 浏览器执行：
-
-- **导航与采集**：newTab / navigate / screenshot / evaluate，截图直接回传模型
-- **playwright 定位器透传**：getByRole / getByText / label / testid / and / or / nth / css 链等选择器引擎，ARIA 树 DOM 快照供 AI 读取
-- **CUA 鼠标键盘**：坐标点击 / 输入 / 拖拽 / 滚动 / 组合按键，JS 对话框自动挂起处理
-- **tab 生命周期**：markDeliverable / markHandoff / finalize 标记与回读，tab.close 真关闭
-- **自由尺寸**：DevTools 设备工具栏形态——虚拟屏居中信箱、缩放档、尺寸持久化
-- playwright 能力不可用时，AI 可用 title / get_visible_dom / screenshot 组合**优雅降级**，链路始终可用
-
-> 上图即 AI 在内嵌浏览器中打开 webview 调试页的实际场景——截图、DOM 读取、GUI 验收全程由 AI 自驱完成。
-
-**对话与过程可视**（以下截图取自 webview 独立开发模式，mock 演示数据，界面与 IDE 内完全一致）
-
-| 流式生成中：思考块 / 子代理卡 / 停止按钮 / 模式自动切换 | 完整会话：批量工具组卡 / 任务清单 / 子代理与后台通知卡 / Mermaid |
+| 主会话：流式输出 / 工具调用卡 / 任务清单 | 子代理详情弹窗：任务指令 / 工具调用 / 完整转录 |
 | :---: | :---: |
-| ![流式生成中](docs/screenshots/streaming.png) | ![完整会话](docs/screenshots/chat-main.png) |
-| **子代理执行过程弹窗：任务指令 / 工具调用 / 总结** | **子代理最终报告弹窗：Markdown 全文阅读，可与过程弹窗互切** |
-| ![子代理执行过程](docs/screenshots/subagent-detail.png) | ![子代理最终报告](docs/screenshots/subagent-report.png) |
-| **计划模式审批（ExitPlanMode）：计划全文 Markdown + 批准 / 拒绝反馈，批准后退出规划模式开始执行** | |
-| ![计划模式审批](docs/screenshots/plan-mode.png) | |
+| ![主会话](docs/screenshots/zaigui-main.png) | ![子代理详情](docs/screenshots/zaigui-subagent.png) |
+| **历史会话（搜索 / 重命名 / 批量删除）** | **欢迎页（待命态可预选模式与思考级别）** |
+| ![历史会话](docs/screenshots/zaigui-history.png) | ![欢迎页](docs/screenshots/zaigui-welcome.png) |
 
-**目标模式（/goal 自动多轮推进）**
+**审批与后台任务（0.4.0 权限应答增强）**
 
-| 多轮推进中：每轮校验分隔卡（未通过 → 下一步行动）+ 目标卡轮次 / 用时 / 校验中 | 全部轮次完成：最终校验通过，目标卡转完成态 |
+| 计划审批（ExitPlanMode）：计划全文 + 批准 / 拒绝反馈 | 工具执行审批：仅本次 / 本会话记住 / 本项目记住 + 拒绝理由 |
 | :---: | :---: |
-| ![目标模式运行中](docs/screenshots/goal-processing.png) | ![目标模式完成](docs/screenshots/goal-done.png) |
+| ![计划审批](docs/screenshots/zaigui-plan-approval.png) | ![工具执行审批](docs/screenshots/zaigui-permission.png) |
+| **后台任务统一面板：agent / bash / workflow / dynamic_workflow / monitor_mcp 聚合，可取消（0.4.0）** | |
+| ![后台任务](docs/screenshots/zaigui-bgtasks.png) | |
 
-**输入增强与多任务**
+**输入增强**
 
-| `@` 引用文件补全 | `/` 技能调用 |
+| `@` 引用文件（chip 化 + 补全） | `/` 技能调用补全 |
 | :---: | :---: |
-| ![@ 文件补全](docs/screenshots/input-at.png) | ![/ 技能补全](docs/screenshots/input-slash.png) |
-| **历史会话（搜索 / 多选删除）** | **欢迎页（待命态可预选模式与思考级别）** |
-| ![历史会话](docs/screenshots/history.png) | ![欢迎页](docs/screenshots/welcome.png) |
+| ![@ 文件补全](docs/screenshots/zaigui-input-at.png) | ![/ 技能补全](docs/screenshots/zaigui-input-slash.png) |
 
-**设置中心**
+**设置中心（0.4.0 新增五个页签：插件市场 / Hooks / 闲时任务 / 工作流 / 高级配置）**
 
-| 基础设置（主题 / 字体 / 语言 / 自定义配色 + 环境路径） | 模型管理（内置渠道只读 + 命中方式徽章 / 第三方启停） |
+| 基础设置（主题 / 字体 / 语言 / 环境） | 模型管理（内置渠道 + 第三方启停） |
 | :---: | :---: |
-| ![基础设置](docs/screenshots/settings-basic.png) | ![模型管理](docs/screenshots/settings-models.png) |
-| **用量查询（应用用量：本地统计 + 第三方模型明细）** | **记忆（指令 / 自动记忆管理）** |
-| ![用量查询](docs/screenshots/settings-usage.png) | ![记忆](docs/screenshots/settings-memory.png) |
-| **技能（三来源扫描与启用管理）** | **MCP（服务器清单 / 工具列表 / 连接日志）** |
-| ![技能](docs/screenshots/settings-skills.png) | ![MCP](docs/screenshots/settings-mcp.png) |
-| **其他（输入历史补全与管理）** | |
-| ![其他](docs/screenshots/settings-other.png) | |
+| ![基础设置](docs/screenshots/zaigui-settings-basic.png) | ![模型管理](docs/screenshots/zaigui-settings-models.png) |
+| **插件市场：浏览 / 安装 / 更新 / 启停（0.4.0）** | **Hooks：7 事件可视 + 信任审核（0.4.0）** |
+| ![插件市场](docs/screenshots/zaigui-settings-market.png) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png) |
+| **高级配置：20 项官方 ConfigKey 白名单读写（0.4.0）** | **闲时任务 off-peak 队列（0.4.0）** |
+| ![高级配置](docs/screenshots/zaigui-settings-advanced.png) | ![闲时任务](docs/screenshots/zaigui-settings-offpeak.png) |
+| **工作流：saved workflows 管理，script + mermaid（0.4.0）** | **子代理编辑器：官方语义全字段对齐（0.4.0）** |
+| ![工作流](docs/screenshots/zaigui-settings-workflows.png) | ![子代理](docs/screenshots/zaigui-settings-agents.png) |
+| **用量查询** | **记忆** |
+| ![用量查询](docs/screenshots/zaigui-settings-usage.png) | ![记忆](docs/screenshots/zaigui-settings-memory.png) |
+| **技能（三来源扫描与启用管理）** | **MCP（服务器 / 工具 / 日志）** |
+| ![技能](docs/screenshots/zaigui-settings-skills.png) | ![MCP](docs/screenshots/zaigui-settings-mcp.png) |
+| **浏览器（browser-use 宿主配置）** | |
+| ![浏览器](docs/screenshots/zaigui-settings-browser.png) | |
 
 ## 从源码构建
 

@@ -2,7 +2,7 @@
 
 # ZaiGUI
 
-<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZaiGUI" />
+<img src="logo/zaigui-logo.png" width="120" height="120" alt="ZaiGUI" />
 
 **English** · [简体中文](README.md)
 
@@ -65,58 +65,47 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 ## Screenshots
 
-**Embedded browser · browser-use host (a highlight of ZCode client, recreated here)**
+(All taken from ZaiGUI 0.4.0 — dev mode with mock demo data, identical rendering to the in-IDE webview)
 
-![Embedded browser: right-side column of the chat area; the AI's browser-use tools drive this browser directly](docs/screenshots/embedded-browser.png)
+**Chat & Subagents**
 
-The Header globe button expands a browser column to the right of the chat area (above): toolbar with back / forward / refresh / address bar / free-size viewport / DevTools / open externally; tabs are globally shared and persist across sessions; the width is draggable and pages survive collapse.
-
-It is more than a built-in browser — the plugin implements the ZCode app-server's **browser-use host protocol** (reverse requests `interaction/browserList` / `browserExecute`), so when the AI calls browser-use tools they land **with zero configuration** in this embedded JCEF browser:
-
-- **Navigation & capture**: newTab / navigate / screenshot / evaluate — screenshots go straight back to the model
-- **playwright locator passthrough**: getByRole / getByText / label / testid / and / or / nth / css selector chains; ARIA-tree DOM snapshots for the AI to read
-- **CUA mouse & keyboard**: coordinate clicks / typing / drag / scroll / key combos; JS dialogs are suspended for handling
-- **Tab lifecycle**: markDeliverable / markHandoff / finalize markers and read-back; tab.close really closes
-- **Free-size viewport**: DevTools device-toolbar style — centered virtual screen in a mailbox, zoom levels, size persistence
-- When playwright is unavailable, the AI degrades **gracefully** with title / get_visible_dom / screenshot, so the pipeline always works
-
-> The screenshot above is an actual scene of the AI opening the webview debug page in the embedded browser — screenshot capture, DOM reading, and GUI acceptance were all self-driven by the AI.
-
-**Chat & process visibility** (screenshots below are from webview standalone dev mode with mock demo data; the UI is identical inside the IDE)
-
-| Streaming: thinking blocks / subagent cards / stop button / auto mode switch | Full session: batched tool-group cards / task list / subagent & background notification cards / Mermaid |
+| Main session: streaming / tool-call cards / todo list | Subagent detail dialog: prompt / tool calls / full transcript |
 | :---: | :---: |
-| ![Streaming](docs/screenshots/streaming.png) | ![Full session](docs/screenshots/chat-main.png) |
-| **Subagent execution popup: task instructions / tool calls / summary** | **Subagent final-report popup: full Markdown reading, switchable with the execution popup** |
-| ![Subagent execution](docs/screenshots/subagent-detail.png) | ![Subagent final report](docs/screenshots/subagent-report.png) |
-| **Plan-mode approval (ExitPlanMode): full plan in Markdown + approve / reject feedback; approving exits plan mode and starts execution** | |
-| ![Plan-mode approval](docs/screenshots/plan-mode.png) | |
+| ![Main session](docs/screenshots/zaigui-main.png) | ![Subagent detail](docs/screenshots/zaigui-subagent.png) |
+| **History (search / rename / bulk delete)** | **Welcome (idle state: preset mode & thought level)** |
+| ![History](docs/screenshots/zaigui-history.png) | ![Welcome](docs/screenshots/zaigui-welcome.png) |
 
-**Goal mode (/goal auto-continuing turns)**
+**Approvals & Background Tasks (0.4.0 permission enhancements)**
 
-| Multi-turn progress: per-turn verification separator cards (not passed → next action) + goal card iterations / elapsed / verifying | All turns done: final verification passed, goal card switches to complete |
+| Plan approval (ExitPlanMode): full plan + approve / reject feedback | Tool approval: once / remember for session / remember for project + deny reason |
 | :---: | :---: |
-| ![Goal mode in progress](docs/screenshots/goal-processing.png) | ![Goal mode complete](docs/screenshots/goal-done.png) |
+| ![Plan approval](docs/screenshots/zaigui-plan-approval.png) | ![Tool approval](docs/screenshots/zaigui-permission.png) |
+| **Unified background-task panel: agent / bash / workflow / dynamic_workflow / monitor_mcp, cancellable (0.4.0)** | |
+| ![Background tasks](docs/screenshots/zaigui-bgtasks.png) | |
 
-**Input enhancements & multi-tasking**
+**Input Enhancements**
 
-| `@` file reference completion | `/` skill invocation |
+| `@` file references (chips + completion) | `/` skill invocation completion |
 | :---: | :---: |
-| ![@ file completion](docs/screenshots/input-at.png) | ![/ skill completion](docs/screenshots/input-slash.png) |
-| **Session history (search / multi-select delete)** | **Welcome page (standby preselect of mode & thinking level)** |
-| ![Session history](docs/screenshots/history.png) | ![Welcome page](docs/screenshots/welcome.png) |
+| ![@ file completion](docs/screenshots/zaigui-input-at.png) | ![/ skill completion](docs/screenshots/zaigui-input-slash.png) |
 
-**Settings center**
+**Settings (five new tabs in 0.4.0: Marketplace / Hooks / Off-peak / Workflows / Advanced)**
 
-| General (theme / font / language / custom colors + environment paths) | Model management (builtin channel read-only + resolution badge / third-party toggles) |
+| Basic (theme / font / language / environment) | Models (built-in channels + third-party toggles) |
 | :---: | :---: |
-| ![General settings](docs/screenshots/settings-basic.png) | ![Model management](docs/screenshots/settings-models.png) |
-| **Usage (App usage: local session stats + third-party model details)** | **Memory (instruction / auto memory management)** |
-| ![Usage](docs/screenshots/settings-usage.png) | ![Memory](docs/screenshots/settings-memory.png) |
-| **Skills (three-source scan & enable management)** | **MCP (server list / tool list / connection logs)** |
-| ![Skills](docs/screenshots/settings-skills.png) | ![MCP](docs/screenshots/settings-mcp.png) |
-| **Other (input-history completion & management)** | |
-| ![Other](docs/screenshots/settings-other.png) | |
+| ![Basic](docs/screenshots/zaigui-settings-basic.png) | ![Models](docs/screenshots/zaigui-settings-models.png) |
+| **Plugin marketplace: browse / install / update / toggle (0.4.0)** | **Hooks: 7-event view + trust review (0.4.0)** |
+| ![Marketplace](docs/screenshots/zaigui-settings-market.png) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png) |
+| **Advanced: 20 official ConfigKeys (0.4.0)** | **Off-peak queue (0.4.0)** |
+| ![Advanced](docs/screenshots/zaigui-settings-advanced.png) | ![Off-peak](docs/screenshots/zaigui-settings-offpeak.png) |
+| **Workflows: saved workflows, script + mermaid (0.4.0)** | **Agent editor: full official-semantics fields (0.4.0)** |
+| ![Workflows](docs/screenshots/zaigui-settings-workflows.png) | ![Agents](docs/screenshots/zaigui-settings-agents.png) |
+| **Usage** | **Memory** |
+| ![Usage](docs/screenshots/zaigui-settings-usage.png) | ![Memory](docs/screenshots/zaigui-settings-memory.png) |
+| **Skills (three-source scan & enablement)** | **MCP (servers / tools / logs)** |
+| ![Skills](docs/screenshots/zaigui-settings-skills.png) | ![MCP](docs/screenshots/zaigui-settings-mcp.png) |
+| **Browser (browser-use host config)** | |
+| ![Browser](docs/screenshots/zaigui-settings-browser.png) | |
 
 ## Build from source
 

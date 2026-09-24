@@ -23,7 +23,7 @@ ZaiGUI is a **personal enhanced edition** of the open-source project **[zcgui](h
 ## Installation
 
 - **Marketplace**: search for **ZaiGUI** in Settings → Plugins → Marketplace (independent from the original ZC GUI plugin and can coexist; for daily use enable only one of them to avoid both plugins driving sessions at the same time);
-- **Manual**: download `ZaiGUI-<version>.zip` from the GitHub Release, then Settings → Plugins → ⚙ → Install Plugin from Disk and pick the zip.
+- **Manual**: download `ZaiGUI-<version>.zip` from [GitHub Releases](https://github.com/zawsstt/ZaiGUI/releases), then Settings → Plugins → ⚙ → Install Plugin from Disk and pick the zip.
 
 ## Why this project
 

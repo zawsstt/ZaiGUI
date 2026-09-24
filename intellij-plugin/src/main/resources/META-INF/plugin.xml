@@ -3,7 +3,7 @@
 <idea-plugin>
     <id>com.zaigui.ideaplugin</id>
     <name>ZaiGUI</name>
-    <vendor email="tonyjae80@gamil.com">tonyjae</vendor>
+    <vendor email="tonyjae80@gamil.com" url="https://github.com/zawsstt/ZaiGUI">zawsstt</vendor>
 
     <description><![CDATA[
         <h3>ZaiGUI</h3>

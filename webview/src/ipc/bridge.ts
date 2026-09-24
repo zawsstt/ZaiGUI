@@ -18,7 +18,7 @@ import type { JavaRequest, JavaResponse, StreamEvent, EnvStatus, ZCodeMessage, A
 
 /** 仓库地址（「打开仓库」展示/复制/mock 打开共用；生产 openExternal 由 Java 侧
  *  硬编码常量权威决定，不由前端传参——零注入面，改地址须两侧同步）*/
-export const GITHUB_REPO_URL = 'https://github.com/csuftt/zcode-jetbrains-plugin'
+export const GITHUB_REPO_URL = 'https://github.com/zawsstt/ZaiGUI'
 
 // ============ 全局类型声明 ============
 

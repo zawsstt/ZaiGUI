@@ -23,7 +23,7 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 ## 安装
 
 - **Marketplace**：IDE 的 Settings → Plugins → Marketplace 搜索 **ZaiGUI** 安装（与原 ZC GUI 插件相互独立，可并存；日常使用建议只启用一个，避免双插件同时驱动会话）；
-- **手动安装**：从 GitHub Release 下载 `ZaiGUI-<版本>.zip`，Settings → Plugins → ⚙ → Install Plugin from Disk 选择该 zip。
+- **手动安装**：从 [GitHub Release](https://github.com/zawsstt/ZaiGUI/releases) 下载 `ZaiGUI-<版本>.zip`，Settings → Plugins → ⚙ → Install Plugin from Disk 选择该 zip。
 
 ## 为什么做这个项目
 

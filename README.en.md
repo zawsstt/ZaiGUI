@@ -71,41 +71,41 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 | Main session: streaming / tool-call cards / todo list | Subagent detail dialog: prompt / tool calls / full transcript |
 | :---: | :---: |
-| ![Main session](docs/screenshots/zaigui-main.png) | ![Subagent detail](docs/screenshots/zaigui-subagent.png) |
+| ![Main session](docs/screenshots/zaigui-main.png?v=6) | ![Subagent detail](docs/screenshots/zaigui-subagent.png?v=6) |
 | **History (search / rename / bulk delete)** | **Welcome (idle state: preset mode & thought level)** |
-| ![History](docs/screenshots/zaigui-history.png) | ![Welcome](docs/screenshots/zaigui-welcome.png) |
+| ![History](docs/screenshots/zaigui-history.png?v=6) | ![Welcome](docs/screenshots/zaigui-welcome.png?v=6) |
 
 **Approvals & Background Tasks (1.0.0 permission enhancements)**
 
 | Plan approval (ExitPlanMode): full plan + approve / reject feedback | Tool approval: once / remember for session / remember for project + deny reason |
 | :---: | :---: |
-| ![Plan approval](docs/screenshots/zaigui-plan-approval.png) | ![Tool approval](docs/screenshots/zaigui-permission.png) |
+| ![Plan approval](docs/screenshots/zaigui-plan-approval.png?v=6) | ![Tool approval](docs/screenshots/zaigui-permission.png?v=6) |
 | **Unified background-task panel: agent / bash / workflow / dynamic_workflow / monitor_mcp, cancellable (1.0.0)** | |
-| ![Background tasks](docs/screenshots/zaigui-bgtasks.png) | |
+| ![Background tasks](docs/screenshots/zaigui-bgtasks.png?v=6) | |
 
 **Input Enhancements**
 
 | `@` file references (chips + completion) | `/` skill invocation completion |
 | :---: | :---: |
-| ![@ file completion](docs/screenshots/zaigui-input-at.png) | ![/ skill completion](docs/screenshots/zaigui-input-slash.png) |
+| ![@ file completion](docs/screenshots/zaigui-input-at.png?v=6) | ![/ skill completion](docs/screenshots/zaigui-input-slash.png?v=6) |
 
 **Settings (five new tabs in 1.0.0: Marketplace / Hooks / Off-peak / Workflows / Advanced)**
 
 | Basic (theme / font / language / environment) | Models (built-in channels + third-party toggles) |
 | :---: | :---: |
-| ![Basic](docs/screenshots/zaigui-settings-basic.png) | ![Models](docs/screenshots/zaigui-settings-models.png) |
+| ![Basic](docs/screenshots/zaigui-settings-basic.png?v=6) | ![Models](docs/screenshots/zaigui-settings-models.png?v=6) |
 | **Plugin marketplace: browse / install / update / toggle (1.0.0)** | **Hooks: 7-event view + trust review (1.0.0)** |
-| ![Marketplace](docs/screenshots/zaigui-settings-market.png) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png) |
+| ![Marketplace](docs/screenshots/zaigui-settings-market.png?v=6) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png?v=6) |
 | **Advanced: 20 official ConfigKeys (1.0.0)** | **Off-peak queue (1.0.0)** |
-| ![Advanced](docs/screenshots/zaigui-settings-advanced.png) | ![Off-peak](docs/screenshots/zaigui-settings-offpeak.png) |
+| ![Advanced](docs/screenshots/zaigui-settings-advanced.png?v=6) | ![Off-peak](docs/screenshots/zaigui-settings-offpeak.png?v=6) |
 | **Workflows: saved workflows, script + mermaid (1.0.0)** | **Agent editor: full official-semantics fields (1.0.0)** |
-| ![Workflows](docs/screenshots/zaigui-settings-workflows.png) | ![Agents](docs/screenshots/zaigui-settings-agents.png) |
+| ![Workflows](docs/screenshots/zaigui-settings-workflows.png?v=6) | ![Agents](docs/screenshots/zaigui-settings-agents.png?v=6) |
 | **Usage** | **Memory** |
-| ![Usage](docs/screenshots/zaigui-settings-usage.png) | ![Memory](docs/screenshots/zaigui-settings-memory.png) |
+| ![Usage](docs/screenshots/zaigui-settings-usage.png?v=6) | ![Memory](docs/screenshots/zaigui-settings-memory.png?v=6) |
 | **Skills (three-source scan & enablement)** | **MCP (servers / tools / logs)** |
-| ![Skills](docs/screenshots/zaigui-settings-skills.png) | ![MCP](docs/screenshots/zaigui-settings-mcp.png) |
+| ![Skills](docs/screenshots/zaigui-settings-skills.png?v=6) | ![MCP](docs/screenshots/zaigui-settings-mcp.png?v=6) |
 | **Browser (browser-use host config)** | |
-| ![Browser](docs/screenshots/zaigui-settings-browser.png) | |
+| ![Browser](docs/screenshots/zaigui-settings-browser.png?v=6) | |
 
 ## Build from source
 

@@ -1,28 +1,33 @@
 <div align="center">
 
-# ZCode JetBrains Plugin
+# ZaiGUI
 
-<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZCode GUI" />
+<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZaiGUI" />
 
 **English** · [简体中文](README.md)
 
-[![GitHub Stars](https://img.shields.io/github/stars/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/stargazers) [![GitHub Forks](https://img.shields.io/github/forks/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/forks) [![GitHub Issues](https://img.shields.io/github/issues/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/issues) [![License](https://img.shields.io/github/license/csuftt/zcode-jetbrains-plugin?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 </div>
 
-Bring the [ZCode](https://zcode.z.ai/cn) coding assistant into your JetBrains IDE — no terminal switching, no leaving the editor. Sessions, chats, models, and task management all live in a single tool window, and the AI's browser-use tools can directly drive the plugin's embedded browser.
+**ZaiGUI** brings the [ZCode](https://zcode.z.ai/cn) coding assistant into your JetBrains IDE — no terminal switching, no leaving the editor. Sessions, chats, models, and task management all live in a single tool window, and the AI's browser-use tools can directly drive the plugin's embedded browser.
 
-> 🙏 Special thanks to the open-source project **[CC GUI (jetbrains-cc-gui)](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)** (MIT) — the author of this project is a long-time user of the CC GUI + Claude Code workflow, and the UI design draws heavily on it: overall layout, status panels, input-area interactions, and the theming system; the file-type icons are also taken from that project. Thanks to [zhukunpenglinyutong](https://github.com/zhukunpenglinyutong) for the open-source work.
+ZaiGUI is a **personal enhanced edition** of the open-source project **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)** (csuftt, MIT): built on the zcgui codebase, it closely follows the official ZCode open-source releases and fuses official host capabilities (plugin marketplace, hooks, background tasks, dynamic workflows, etc.), published as an independent plugin that can coexist with the original.
+
+> 🙏 Acknowledgment lineage: **[CC GUI (jetbrains-cc-gui)](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)** (MIT — the origin of the UI design: overall layout, status panels, input-area interactions, and the theming system; file-type icons also come from that project; thanks to [zhukunpenglinyutong](https://github.com/zhukunpenglinyutong)) → **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)** (csuftt, MIT — the direct upstream and the main implementation source of this project) → ZaiGUI. Many thanks to all the authors along the way.
 
 > Third-party community plugin, not affiliated with ZCode / Z.ai. Requires a locally installed and logged-in ZCode CLI.
 >
-> This is a personal hobby project — I'll do my best to maintain it, but can't guarantee timely responses. Pull requests are welcome!
+> A personally maintained enhanced edition, updated as time permits; general improvements are best contributed upstream to zcgui to benefit more users.
+
+## Installation
+
+- **Marketplace**: search for **ZaiGUI** in Settings → Plugins → Marketplace (independent from the original ZC GUI plugin and can coexist; for daily use enable only one of them to avoid both plugins driving sessions at the same time);
+- **Manual**: download `ZaiGUI-<version>.zip` from the GitHub Release, then Settings → Plugins → ⚙ → Install Plugin from Disk and pick the zip.
 
 ## Why this project
 
-I write code in the JetBrains family (IDEA + PyCharm) and got used to the **CC GUI plugin + Claude Code** combo — managing AI sessions in the IDE sidebar, watching streaming output and tool calls without ever switching to a terminal.
-
-Then two things collided: Claude Code was reported to collect data without users' knowledge, and my company disabled it for data-security reasons; ZCode, a great replacement, had no JetBrains plugin. I couldn't give up my JetBrains habits, and I didn't want to give up ZCode — so I built this myself, bringing the familiar CC GUI experience to ZCode.
+I'm a long-time user of the zcgui (ZC GUI) + ZCode combo — managing AI sessions in the IDE sidebar, watching streaming output and tool calls without ever switching to a terminal. After ZCode went open source, many official host capabilities (plugin marketplace, hooks, dynamic workflows...) became available on the protocol surface; rather than waiting for upstream scheduling, I built it myself — ZaiGUI is a personal enhanced edition on the zcgui codebase, closely tracking official open-source releases.
 
 Using CLI-based AI tools inside an IDE is awkward for everyone, no matter whose CLI it is:
 
@@ -33,6 +38,8 @@ Using CLI-based AI tools inside an IDE is awkward for everyone, no matter whose 
 This project has exactly one goal: **use ZCode's core capabilities where you write code**. Open the tool window, run one task per tab, watch streaming conversations render in real time, and see what subagents are doing, how the task list is progressing, and which files were changed — at a glance.
 
 ## Features
+
+**Official capability fusion (new in 0.4.0)** — plugin marketplace panel (browse / install / update / toggle ZCode CLI plugins), hooks management & trust review (7 event groups, first-use manual review, fail-closed, run visualization), unified background-task panel (background bash / workflows / subagents / monitors aggregated, unified cancel), hosted off-peak queue, dynamic workflows DWF (run timeline & resume, saved-workflow management, dedicated create/amend approval views, in-run questions escalated to the user), enhanced permission responses (once / session / project scopes + deny reason), advanced settings page (whitelisted read/write of 20 official config keys), agents settings aligned with official semantics (dual scope / reserved names / project-scope stripping / full fields / two-way state); protocol face cross-checked against the official open-source source of truth across all 105 methods, with event replay after disconnects
 
 **Chat** — streaming output (thinking / content / tool calls rendered live), Markdown / Mermaid / code highlighting, thinking-time stats, message queuing (Enter while generating queues the message; queued cards can be sent or removed instantly, or steered into the running turn — the AI receives the instruction mid-turn and adjusts course without interruption, steered messages carry a ⚡ badge), edit-and-resend for the latest user message (auto rewinds that turn and regenerates), in-session scheduled sends (preset time + prompt fired automatically, with target model / new-session options and a cross-session task list), Ctrl+F in-session search (case / whole-word / regex), message anchor navigation (user-message dots + hover preview)
 
@@ -111,12 +118,12 @@ It is more than a built-in browser — the plugin implements the ZCode app-serve
 | **Other (input-history completion & management)** | |
 | ![Other](docs/screenshots/settings-other.png) | |
 
-## Quick start
+## Build from source
 
 ```bash
 # One-click clean + rebuild (recommended):
 #   clean Gradle build dirs + webview cache → build both webview artifacts (multi-file + sourcemap / singlefile fallback) → buildPlugin
-#   Output: intellij-plugin/build/distributions/ZC-GUI-<version>.zip (offline install in the IDE)
+#   Output: intellij-plugin/build/distributions/ZaiGUI-<version>.zip (offline install in the IDE)
 ./build.sh               # full clean + rebuild
 ./build.sh --skip-clean  # incremental build, no clean
 
@@ -148,12 +155,14 @@ graph LR
 
 ## Acknowledgments
 
+- **[CC GUI (jetbrains-cc-gui)](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)** ([zhukunpenglinyutong](https://github.com/zhukunpenglinyutong), MIT) — origin of the UI design: overall layout, status panels, input-area interactions, theming system; file-type icons also taken from that project
+- **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)** ([csuftt](https://github.com/csuftt), MIT) — the direct upstream and the main implementation source of this project
 - **[codicon](https://microsoft.github.io/vscode-codicons/)** (MIT) — UI icons
 - **[ZCode](https://zcode.z.ai/cn)** — the AI coding service this plugin integrates with
 
 ## Disclaimer
 
-This is a personal open-source project, not an official ZCode / Z.ai product; the "ZCode" and "Zai" names and logos belong to their respective owners. Fees and quota consumption are charged to your ZCode account; please comply with the ZCode terms of service. The protocol implementation is based on analysis of the CLI app-server interface and may need adaptation as official versions evolve.
+This is a personal open-source project based on zcgui (upstream lineage CC GUI → zcgui → ZaiGUI, all MIT), not an official ZCode / Z.ai product; the "ZCode" and "Zai" names and logos belong to their respective owners. Fees and quota consumption are charged to your ZCode account; please comply with the ZCode terms of service. The protocol implementation is based on analysis of the CLI app-server interface and cross-checks against the official open-source repository; it may need adaptation as official versions evolve.
 
 ## License
 

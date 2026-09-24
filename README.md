@@ -1,28 +1,33 @@
 <div align="center">
 
-# ZCode JetBrains 插件
+# ZaiGUI
 
-<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZCode GUI" />
+<img src="logo/zcgui-window-soft.svg" width="120" height="120" alt="ZaiGUI" />
 
 **简体中文** · [English](README.en.md)
 
-[![GitHub Stars](https://img.shields.io/github/stars/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/stargazers) [![GitHub Forks](https://img.shields.io/github/forks/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/forks) [![GitHub Issues](https://img.shields.io/github/issues/csuftt/zcode-jetbrains-plugin?style=flat-square)](https://github.com/csuftt/zcode-jetbrains-plugin/issues) [![License](https://img.shields.io/github/license/csuftt/zcode-jetbrains-plugin?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 </div>
 
-把 [ZCode](https://zcode.z.ai/cn) 编码助手带进 JetBrains IDE：不切终端、不离开编辑器，会话、对话、模型与任务管理都在一个工具窗口里完成，AI 的 browser-use 还能直接驱动插件内嵌浏览器干活。
+**ZaiGUI** 把 [ZCode](https://zcode.z.ai/cn) 编码助手带进 JetBrains IDE：不切终端、不离开编辑器，会话、对话、模型与任务管理都在一个工具窗口里完成，AI 的 browser-use 还能直接驱动插件内嵌浏览器干活。
 
-> 🙏 特别感谢开源项目 **[CC GUI（jetbrains-cc-gui）](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)**（MIT）—— 本项目作者是 CC GUI + Claude Code 工作流的长期用户，UI 设计深度参考了它：整体布局、状态面板、输入区交互、主题体系，文件类型图标亦提取自该项目。感谢作者 [zhukunpenglinyutong](https://github.com/zhukunpenglinyutong) 的开源工作。
+ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)**（csuftt，MIT）的**私人增强版**：在 zcgui 主干之上紧跟 ZCode 官方开源节奏，融合官方宿主能力（插件市场、hooks、后台任务、动态工作流等），以独立插件身份发布，可与原插件并存。
+
+> 🙏 致谢谱系：**[CC GUI（jetbrains-cc-gui）](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)**（MIT，UI 设计源头：整体布局、状态面板、输入区交互、主题体系，文件类型图标亦提取自该项目，感谢 [zhukunpenglinyutong](https://github.com/zhukunpenglinyutong)）→ **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)**（csuftt，MIT，本项目直接上游与主体实现来源）→ ZaiGUI。感谢一路开源的作者们。
 
 > 社区第三方插件，与 ZCode / Z.ai 官方无关。使用前需本机安装 ZCode CLI 并完成登录。
 >
-> 这是一个个人业余项目，我会尽力维护，但无法保证实时响应。欢迎提交 PR（Pull Request）共同改进。
+> 私人维护的增强版本，更新节奏随缘；通用改进建议向上游 zcgui 提交 PR，惠及更多用户。
+
+## 安装
+
+- **Marketplace**：IDE 的 Settings → Plugins → Marketplace 搜索 **ZaiGUI** 安装（与原 ZC GUI 插件相互独立，可并存；日常使用建议只启用一个，避免双插件同时驱动会话）；
+- **手动安装**：从 GitHub Release 下载 `ZaiGUI-<版本>.zip`，Settings → Plugins → ⚙ → Install Plugin from Disk 选择该 zip。
 
 ## 为什么做这个项目
 
-我一直用 JetBrains 全家桶（IDEA + PyCharm）写代码，也早已习惯 **CC GUI 插件 + Claude Code** 的组合——在 IDE 侧栏里管理 AI 会话、看流式输出、追工具调用，不用切终端，工作流非常顺手。
-
-后来两件事撞到了一起：Claude Code 被曝出在用户不知情的情况下收集数据的安全问题，公司出于数据安全考虑禁用了它；而替代品 ZCode 虽然好用，却一直没有 JetBrains 插件。JetBrains 的习惯改不掉，ZCode 也舍不得放弃，于是干脆自己动手——把熟悉的 CC GUI 式体验，搬到 ZCode 上。
+我是 zcgui（ZC GUI）+ ZCode 组合的长期用户——在 IDE 侧栏里管理 AI 会话、看流式输出、追工具调用，不用切终端，工作流非常顺手。ZCode 官方开源之后，官方宿主的诸多能力（插件市场、hooks、动态工作流……）都摆在了协议面上；与其等上游排期，不如自己动手——ZaiGUI 就是在 zcgui 主干上紧跟官方开源节奏的私人增强版。
 
 其实在 IDE 里用 CLI 型 AI 工具的别扭是共通的，无论哪家的 CLI：
 
@@ -33,6 +38,8 @@
 这个项目的目标只有一个：**让你在写代码的地方，就能用上 ZCode 的核心能力**。打开工具窗口，多标签各管一个任务，流式对话实时呈现，子代理在干什么、任务清单进展到哪、改了哪些文件，一目了然。
 
 ## 功能一览
+
+**官方能力融合（0.4.0 新增）** — 插件市场面板（浏览 / 安装 / 更新 / 启停 ZCode CLI 插件）、hooks 管理与信任审核（7 事件分组、首次使用人工审核 fail-closed、运行过程可视化）、后台任务统一面板（后台 bash / 工作流 / 子代理 / 监控一族聚合，可统一取消）、off-peak 闲时队列宿主化、动态工作流 DWF（运行时间线与恢复、保存的工作流管理、创建 / 修订专门审批视图、运行中提问转人工）、权限应答增强（一次 / 本会话 / 本项目三档放行 + 拒绝理由）、高级设置页（20 项官方配置键白名单读写）、agents 设置官方语义对齐（双 scope / 保留名 / 项目级剥权 / 全字段 / 状态双向）；协议面与官方开源真源 105 个方法全量对拍，长会话断线重连自动补发不再丢事件
 
 **对话** — 流式输出（思考过程 / 正文 / 工具调用实时渲染）、Markdown / Mermaid / 代码高亮、思考耗时统计、消息排队（生成中回车自动排队，排队卡片可立即发送 / 删除 / 引导插队——不打断生成，AI 在回合中途收到指令调整方向，被引导消息带 ⚡ 徽标）、最后一轮用户消息可编辑重发（修改后自动回退该轮重新生成）、会话内定时发送（预设时间 + 提示词到点自动执行，支持指定模型 / 新会话执行，任务列表跨会话管理）、Ctrl+F 会话内搜索（大小写 / 整词 / 正则）、消息锚点导航（用户消息圆点定位 + hover 预览）
 
@@ -111,12 +118,12 @@ Header 地球按钮在聊天区右侧展开浏览器分栏（上图）：工具�
 | **其他（输入历史补全与管理）** | |
 | ![其他](docs/screenshots/settings-other.png) | |
 
-## 快速开始
+## 从源码构建
 
 ```bash
 # 一键清理 + 重建（推荐）：
 #   清 Gradle 构建目录 + webview 缓存 → 双产物构建（多文件+sourcemap / singlefile fallback）→ buildPlugin
-#   产物：intellij-plugin/build/distributions/ZC-GUI-<版本>.zip（IDE 内离线安装）
+#   产物：intellij-plugin/build/distributions/ZaiGUI-<版本>.zip（IDE 内离线安装）
 ./build.sh               # 完整清理 + 重建
 ./build.sh --skip-clean  # 跳过清理，仅增量构建
 
@@ -136,7 +143,7 @@ cd webview && npm install && npm run build && npm run build:single && cd ..
 
 支持 JetBrains Gateway 远程开发（SSH 远程主机 / WSL2），插件只装在**后端** IDE：
 
-- 在 JetBrains Client 的 Settings → Plugins 中对 ZC GUI 选「在后端安装」，或从磁盘安装时选择后端；**前端（Client 侧）不要装副本**——双端同时安装会使面板落到前端实例，文件补全与发送功能失效（须卸载前端副本、仅保留后端安装才能恢复），参见 [issue #6](https://github.com/csuftt/zcode-jetbrains-plugin/issues/6)。
+- 在 JetBrains Client 的 Settings → Plugins 中对 ZaiGUI 选「在后端安装」，或从磁盘安装时选择后端；**前端（Client 侧）不要装副本**——双端同时安装会使面板落到前端实例，文件补全与发送功能失效（须卸载前端副本、仅保留后端安装才能恢复），参见 [issue #6](https://github.com/csuftt/zcode-jetbrains-plugin/issues/6)。
 - 远程机需要具备运行条件：Node.js ≥ 18、ZCode CLI（按标准路径安装会被自动发现，如 `/opt/ZCode/app/resources/glm/zcode.cjs`；也可在插件设置 → 基础设置 → 环境中手动指定路径）与登录凭证（`~/.zcode/v2/`）。
 - 已知限制：AI 浏览器工具（browser-use）依赖的 CEF 调试通道跑在前端本机，远程开发下不可用；插件已做静默降级，不再显示误报横幅。
 
@@ -158,12 +165,14 @@ graph LR
 
 ## 致谢
 
+- **[CC GUI (jetbrains-cc-gui)](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui)**（[zhukunpenglinyutong](https://github.com/zhukunpenglinyutong)，MIT）— UI 设计源头：整体布局、状态面板、输入区交互、主题体系，文件类型图标亦提取自该项目
+- **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugin)**（[csuftt](https://github.com/csuftt)，MIT）— 本项目直接上游与主体实现来源
 - **[codicon](https://microsoft.github.io/vscode-codicons/)**（MIT）— 界面图标
 - **[ZCode](https://zcode.z.ai/cn)** — 本插件对接的 AI 编码服务
 
 ## 免责声明
 
-本项目为个人开源项目，非 ZCode / Z.ai 官方产品；"ZCode"、"Zai" 名称与图标版权归其所有者所有。使用产生的费用与额度消耗由你的 ZCode 账号承担，请遵守 ZCode 服务条款。协议实现基于对 CLI app-server 接口的分析，随官方版本升级可能需要适配。
+本项目为基于 zcgui 的个人开源项目（上游谱系 CC GUI → zcgui → ZaiGUI，均 MIT），非 ZCode / Z.ai 官方产品；"ZCode"、"Zai" 名称与图标版权归其所有者所有。使用产生的费用与额度消耗由你的 ZCode 账号承担，请遵守 ZCode 服务条款。协议实现基于对 CLI app-server 接口的分析与官方开源仓库的对拍，随官方版本升级可能需要适配。
 
 ## License
 

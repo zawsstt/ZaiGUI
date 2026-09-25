@@ -54,6 +54,10 @@ function getEffectiveTheme(): IdeTheme {
 function applyTheme(): void {
   const theme = getEffectiveTheme()
   document.documentElement.setAttribute('data-theme', theme)
+  // 官方 token 底座(styles/official/tokens.css)以 theme-zai-* class 切换;
+  // data-theme 继续驱动存量 Less 变量,两套在迁移期并存
+  document.documentElement.classList.toggle('theme-zai-dark', theme === 'dark')
+  document.documentElement.classList.toggle('theme-zai-light', theme === 'light')
   console.log(`[theme] 应用主题: ${theme}`)
 }
 

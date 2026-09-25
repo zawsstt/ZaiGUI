@@ -34,6 +34,10 @@
                   ? 'light'
                   : 'dark'
           document.documentElement.setAttribute('data-theme', theme)
+          /* 官方 token 底座的 zai 主题 class 同步(与 useTheme.applyTheme 同规则) */
+          document.documentElement.classList.add(
+            theme === 'light' ? 'theme-zai-light' : 'theme-zai-dark'
+          )
 
           var s = document.documentElement.style
           var lvl = inj

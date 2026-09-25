@@ -1,7 +1,17 @@
 # 官方客户端元素级样式规格（供无视觉通道的实施者使用）
 
-> 来源：用户提供的 7 张官方 ZCode 客户端截图（2026-09-24，主会话已目视转译）。
-> 本文是唯一规格源；与截图冲突时以截图为准（找主会话复核）。
+> **规格源层级（2026-09-26 起，2.0.0 复刻工程）**：
+> 1. **官方开源源码** `foxland/ZCode/packages/ui/src/styles.css`（@theme + .theme-zai-light/.theme-zai-dark，已移植为 `webview/src/styles/official/tokens.css`）与 `packages/ui/src/` 组件源码——**最高权威**，一切数值以它为准；
+> 2. 本文各节的功能性描述（布局结构/交互语义）——继续有效；
+> 3. 2026-09-24 七张截图的目测转译值——已被 1 取代，冲突处以 1 为准。
+>
+> **已知的目测→源码系统性纠偏**（存量实现需按此重校）：
+> - 主背景：`#1b1b1a`（暖黑，目测）→ **`#161616`**（zai-dark `--color-background`，中性黑）；侧栏同底色 `#161616`；
+> - 面板/页头：→ **`#202020`**（`--color-header`/`--color-panel`/`--color-tab`）；卡片/浮层/输入：→ **`#2b2b2b`**（`--color-card`/`--color-popover`/`--color-input`）；菜单 hover → `#363636`；
+> - brand/primary：官方 zai 主题是**黑白反转**（dark 下 primary=`#ffffff` 配黑字，light 下反之），**不是橙色**；存量「官方橙 accent」实为局部语义色（用量三色之一/find 高亮/终端黄族），仅按官方对应语义位使用；
+> - 边框：`rgba(255,255,255,0.1)`（dark）/10% 中性（light），hover 0.15；
+> - 字号：`--ui-font-size: 14px` 基准阶梯（xl+4/lg+2/base/caption-1/sm-2/xs-4），替换存量 16/13/12/11 目测阶梯；
+> - 终端 ANSI 16 色、usage 图表 6 色（`#4099ff` 族）、context breakdown 蓝阶：见 tokens.css，勿再目测配色。
 
 ## 1. 输入区（InputBox / ModelSelect / ThoughtLevelSelect）
 

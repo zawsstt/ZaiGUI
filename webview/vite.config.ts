@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 // 开发模式 + 生产多文件构建配置：
@@ -8,7 +9,7 @@ import path from 'node:path'
 //   Java 端内置 HttpServer serve 此目录——生产模式也有真实 origin，DevTools 可直接
 //   看 TS/TSX 源码断点（详见 docs/设计与调研/内嵌浏览器前端调试移植调研.md 方案 C）
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/variables.less' // 全局 CSS 变量（必须在最前）
+import './styles/official/tokens.css' // 官方设计 token 底座（Tailwind v4 + zai 双主题；preflight 不引入）
 import './codicon.css' // VS Code codicon 图标字体（cc-gui 同款）
 import { initAppearance } from './utils/appearance'
 import { initPersist } from './utils/persist'

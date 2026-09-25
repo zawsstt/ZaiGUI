@@ -177,7 +177,7 @@ describe('任务行 fork/goal 徽标（SessionRow，M3 迁移）', () => {
       workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2, sessionKind: 'fork',
     }
     const r = render(<SessionRow session={s as never} active={false} onSelect={() => {}} />)
-    expect(r.container.querySelector('.codicon-git-branch')).not.toBeNull()
+    expect(r.container.querySelector('.lucide-git-branch')).not.toBeNull()
   })
 
   it('goalTarget 会话渲染 target 图标徽标（可与 fork 并存）', async () => {
@@ -187,10 +187,10 @@ describe('任务行 fork/goal 徽标（SessionRow，M3 迁移）', () => {
       workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2,
     }
     const g = render(<SessionRow session={{ ...base, goalTarget: true } as never} active={false} onSelect={() => {}} />)
-    expect(g.container.querySelector('.codicon-target')).not.toBeNull()
+    expect(g.container.querySelector('.lucide-target')).not.toBeNull()
     const fg = render(<SessionRow session={{ ...base, sessionKind: 'fork', goalTarget: true } as never} active={false} onSelect={() => {}} />)
-    expect(fg.container.querySelector('.codicon-git-branch')).not.toBeNull()
-    expect(fg.container.querySelector('.codicon-target')).not.toBeNull()
+    expect(fg.container.querySelector('.lucide-git-branch')).not.toBeNull()
+    expect(fg.container.querySelector('.lucide-target')).not.toBeNull()
   })
 
   it('普通会话（无 sessionKind）不渲染徽标', async () => {
@@ -200,7 +200,7 @@ describe('任务行 fork/goal 徽标（SessionRow，M3 迁移）', () => {
       workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2,
     }
     const r = render(<SessionRow session={s as never} active={false} onSelect={() => {}} />)
-    expect(r.container.querySelector('.codicon-git-branch')).toBeNull()
-    expect(r.container.querySelector('.codicon-target')).toBeNull()
+    expect(r.container.querySelector('.lucide-git-branch')).toBeNull()
+    expect(r.container.querySelector('.lucide-target')).toBeNull()
   })
 })

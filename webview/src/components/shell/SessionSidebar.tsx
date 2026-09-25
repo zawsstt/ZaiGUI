@@ -25,6 +25,7 @@ import {
   ListTreeIcon,
   HistoryIcon,
   PinIcon,
+  TrashIcon,
 } from 'lucide-react'
 import type { SessionInfo } from '@/types/messages'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -339,7 +340,7 @@ export function SessionSidebar({
                     title={t('shell.deleteConfirmOk')}
                     className="hidden size-6 items-center justify-center rounded-md text-foreground-subtle hover:text-destructive group-hover/arc:flex"
                   >
-                    <span className="codicon codicon-trash" style={{ fontSize: '13px' }} />
+                    <TrashIcon className="size-3.5" />
                   </button>
                 </li>
               ))

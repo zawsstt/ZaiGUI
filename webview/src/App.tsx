@@ -294,6 +294,7 @@ export default function App() {
           onNewTab={() => sendToJava({ op: 'createTab' })}
           onOpenBrowser={() => sendToJava({ op: 'toggleBrowserPane' })}
           onSearch={() => setSearchOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
           onTitleChange={(tt) => {
             if (currentSessionId) renameSession(currentSessionId, tt)
           }}

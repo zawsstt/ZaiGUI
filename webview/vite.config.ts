@@ -17,6 +17,10 @@ export default defineConfig({
   },
   // Less 全局变量注入（后续阶段加 theme.less 时用）
   css: {
+    // 内联空 postcss：彻底截断 Vite 对上级目录 postcss 配置的向上搜索
+    // （foxland 根有 tailwindcss v3 配置，v3 语义与 v4 CSS-first 冲突会 500；
+    // 文件式占位在 dev 下仍被绕过，2026-09-26 排查定案）
+    postcss: { plugins: [] },
     preprocessorOptions: {
       less: {
         javascriptEnabled: true,

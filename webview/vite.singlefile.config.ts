@@ -22,6 +22,8 @@ export default defineConfig({
     },
   },
   css: {
+    // 同 vite.config.ts：内联空 postcss 截断向上搜索（foxland 根 v3 配置冲突）
+    postcss: { plugins: [] },
     preprocessorOptions: {
       less: {
         javascriptEnabled: true,

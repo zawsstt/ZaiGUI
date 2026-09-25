@@ -26,6 +26,8 @@ interface Props {
   /** 浏览器开关：展开/收起本会话内嵌浏览器分栏（AI browser-use 也用它）*/
   onOpenBrowser: () => void
   onSearch: () => void
+  /** 设置覆盖层入口（2.0.1 回归顶栏：侧栏底部入口可发现性差，且侧栏可折叠） */
+  onOpenSettings: () => void
   onTitleChange: (newTitle: string) => void
   /** AI 重新生成会话标题（有对话内容才可点；确认弹窗在组件内）*/
   onRegenerateTitle: () => void
@@ -44,6 +46,7 @@ export function ChatHeader({
   onNewTab,
   onOpenBrowser,
   onSearch,
+  onOpenSettings,
   onTitleChange,
   onRegenerateTitle,
   canRegenerateTitle,
@@ -90,6 +93,9 @@ export function ChatHeader({
         <DwfRunsHeaderButton />
         <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
           <span className="codicon codicon-search" />
+        </button>
+        <button className="icon-button" onClick={onOpenSettings} data-tooltip={t('chat.header.settings')}>
+          <span className="codicon codicon-settings-gear" />
         </button>
       </div>
     </div>

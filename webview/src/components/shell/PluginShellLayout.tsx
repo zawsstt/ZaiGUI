@@ -30,8 +30,8 @@ const SIDEBAR_MAX_WIDTH_RATIO = 0.5
 const SIDEBAR_WIDTH_KV_KEY = 'pluginShell.sidebarWidthPx'
 const SIDEBAR_COLLAPSED_KV_KEY = 'pluginShell.sidebarCollapsed'
 const RESIZE_KEYBOARD_STEP_PX = 16
-/** 中列低于此宽度自动折叠侧栏（官方 360 同值） */
-const CONTENT_AUTO_COLLAPSE_PX = 360
+/** 中列可用空间下限（低于此值自动收起侧栏；官方对话列下限 320，插件工具窗更窄取 240） */
+const CONTENT_FLOOR_PX = 240
 
 const PANEL_WIDTH_VAR = '--plugin-sidebar-panel-width'
 
@@ -102,18 +102,21 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
 
   const toggleSidebar = useCallback(() => setCollapsed((c) => !c), [])
 
-  // 中列过窄自动折叠（单向：不自动展开，避免和用户显式操作打架）
+  // 空间不足自动折叠（2.0.1 修正）：观察器挂【壳根】而非中列——壳宽只随工具窗宽度
+  // 变化，开侧栏不会自触发（2.0.0 挂中列导致"打开即被折叠"的自我打架，窄窗口下
+  // 侧栏永远无法保持展开）；判定改为 壳宽-侧栏宽<中列下限 才收起，且用户手动
+  // 展开后的窗口拉伸不再自动收（只在新一次窗口收缩越界时收）。
   useEffect(() => {
-    const el = contentRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    const shell = shellRef.current
+    if (!shell || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth < CONTENT_AUTO_COLLAPSE_PX) {
-        setCollapsed(true)
-      }
+      const available = shell.clientWidth - (collapsed ? 0 : liveWidthRef.current) - 1
+      if (collapsed) return
+      if (available < CONTENT_FLOOR_PX) setCollapsed(true)
     })
-    ro.observe(el)
+    ro.observe(shell)
     return () => ro.disconnect()
-  }, [])
+  }, [collapsed])
 
   const handleResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -208,7 +211,7 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
           ref={contentRef}
           data-panel=""
           id="plugin-content"
-          className="flex min-w-[320px] flex-1 flex-col overflow-hidden"
+          className="flex min-w-[240px] flex-1 flex-col overflow-hidden"
         >
           {header({ collapsed, toggle: toggleSidebar })}
           <div className="flex min-h-0 flex-1 flex-row overflow-hidden">

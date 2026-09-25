@@ -23,6 +23,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.0.1",
+    "date": "2026-09-26",
+    "zh": {
+      "sections": [
+        {
+          "title": "修复（2.0.0 真机反馈）",
+          "items": [
+            "**侧栏可正常保持展开**：修复自动折叠观察器挂在中列导致的\"打开即被折叠\"自我打架（窄窗口下侧栏无法保持展开）；改为观察壳宽，且中列下限适配插件工具窗（240px）",
+            "**设置入口回归顶栏**：顶栏右侧恢复设置齿轮（侧栏底部入口保留），侧栏折叠时也能直达设置；设置覆盖层 14 个分区与内容页渲染验证通过",
+            "**侧栏行图标统一 lucide**：行内归档/分叉/目标徽标由 codicon 字体图标换为 lucide SVG（与壳层同一体系，消除字号缩放下两套图标的基线错位）；行高对齐官方 32px",
+            "开发模式构建修复：vite 配置内联空 postcss，截断对上级目录 tailwind v3 配置的向上搜索（dev 下 tokens.css 500）"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Fixed (2.0.0 field feedback)",
+          "items": [
+            "**Sidebar stays open**: fixed the auto-collapse observer watching the content column, which re-collapsed the sidebar right after the user opened it (narrow tool windows could never keep it open); now observes the shell width with a plugin-adapted 240px content floor",
+            "**Settings entry back in the top bar**: gear restored to the header right side (sidebar footer entry kept), reachable even with the sidebar collapsed; settings overlay with all 14 sections verified",
+            "**Sidebar row icons unified to lucide**: archive/fork/goal badges switched from codicon font icons to lucide SVG (same family as the shell; removes the baseline drift of two icon systems under font scaling); row height aligned to the official 32px",
+            "Dev-mode build fix: inline empty postcss in vite configs to stop the upward search into the parent tailwind v3 config (tokens.css was 500 in dev)"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.0.0",
     "date": "2026-09-26",
     "zh": {

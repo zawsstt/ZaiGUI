@@ -1,20 +1,22 @@
 /**
- * SessionRow — 官方 TaskListItem 形态的任务行（M3）
+ * SessionRow — 官方 TaskListItem 形态的任务行（M3；2.0.1 图标统一 lucide）
  *
  * 参照 packages/ui/src/TaskListItem.tsx（Apache-2.0）的视觉骨架：
  * - rounded-lg 行体，「列表留白 + 行自带圆角态」——active bg-selected / hover bg-surface-hover，
- *   不画分隔线（官方注释原话：深色侧栏里 divide-y 像被两条边框夹住）
+ *   不画分隔线；min-h-8（官方默认行 ~32px）
  * - 前置指示槽 size-4：running 转圈 / 其余不渲染（错误/未读态数据源缺省，M4 后补）
- * - 标题 text-ui-base + fork/goal 徽标；右侧相对时间 text-foreground-subtle
+ * - 标题 text-ui-base + fork/goal 徽标（lucide size-3.5 inline，与行内文字基线对齐）；
+ *   右侧相对时间 text-foreground-subtle
  * - hover 浮现归档按钮（两击确认：首击变 ✓，3s 未确认自动复位——沿用存量交互语义）
  *
- * 未移植：pin 按钮（由「已固定」分区承担语义）、工作流 run 行、移动端标识、
- * 拖拽分屏（v4 专属，插件无对应面）。
+ * 2.0.1 修正：行内图标全部 lucide（2.0.0 行内 codicon 字体图标与壳层 lucide SVG
+ * 混排，字号/描边/基线三重不一致，真机反馈"像素级对齐有问题"的直接原因）。
+ * 未移植：pin 按钮（由「已固定」分区承担语义）、工作流 run 行、拖拽分屏。
  */
 
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LoaderIcon } from 'lucide-react'
+import { LoaderIcon, GitBranchIcon, TargetIcon, ArchiveIcon, CheckIcon } from 'lucide-react'
 import type { SessionInfo } from '@/types/messages'
 import { relativeTime } from '@/utils/time'
 
@@ -62,7 +64,7 @@ function SessionRowInner({ session, active, onSelect, onArchive }: Props) {
           onSelect(session)
         }
       }}
-      className={`group/row flex cursor-pointer items-center gap-2 rounded-lg py-1 pl-2.5 pr-1 transition-colors ${
+      className={`group/row flex min-h-8 cursor-pointer items-center gap-2 rounded-lg py-1 pl-2.5 pr-1 transition-colors ${
         active ? 'bg-selected' : 'hover:bg-surface-hover'
       }`}
       data-session-id={session.sessionId}
@@ -72,20 +74,18 @@ function SessionRowInner({ session, active, onSelect, onArchive }: Props) {
         {running ? <LoaderIcon className="size-4 animate-spin text-foreground-subtle" /> : null}
       </span>
 
-      <div className="min-w-0 flex-1 truncate text-ui-base text-foreground" title={title}>
-        {title}
+      <div className="flex min-w-0 flex-1 items-center gap-1" title={title}>
+        <span className="truncate text-ui-base leading-5 text-foreground">{title}</span>
         {session.sessionKind === 'fork' && (
-          <span
-            className="codicon codicon-git-branch ml-1 align-middle"
-            style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}
-            title={t('history.forkedSession')}
+          <GitBranchIcon
+            className="size-3.5 shrink-0 text-foreground-subtlest"
+            aria-label={t('history.forkedSession')}
           />
         )}
         {session.goalTarget && (
-          <span
-            className="codicon codicon-target ml-1 align-middle"
-            style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}
-            title={t('history.goalSession')}
+          <TargetIcon
+            className="size-3.5 shrink-0 text-foreground-subtlest"
+            aria-label={t('history.goalSession')}
           />
         )}
       </div>
@@ -93,7 +93,7 @@ function SessionRowInner({ session, active, onSelect, onArchive }: Props) {
       <div className="flex shrink-0 items-center gap-1">
         {/* 相对时间：hover 归档按钮在场时让位隐藏（官方 metadata 让位语义） */}
         <span
-          className={`text-ui-sm text-foreground-subtle ${confirming ? 'hidden' : 'group-hover/row:hidden'}`}
+          className={`text-ui-sm leading-5 text-foreground-subtle ${confirming ? 'hidden' : 'group-hover/row:hidden'}`}
         >
           {relativeTime(session.updatedAt)}
         </span>
@@ -107,9 +107,9 @@ function SessionRowInner({ session, active, onSelect, onArchive }: Props) {
             }`}
           >
             {confirming ? (
-              <span style={{ color: 'var(--success)' }}>✓</span>
+              <CheckIcon className="size-3.5 text-success" />
             ) : (
-              <span className="codicon codicon-archive" style={{ fontSize: '13px' }} />
+              <ArchiveIcon className="size-3.5" />
             )}
           </button>
         )}

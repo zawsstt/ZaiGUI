@@ -167,7 +167,7 @@ function RunRow({ run, expanded, onToggle }: { run: DwfRunItem; expanded: boolea
   )
 }
 
-export function DwfRunsPanel() {
+export function DwfRunsContent() {
   const { t } = useTranslation()
   const open = useStore((s) => s.dwfRunsPanelOpen)
   const runs = useStore((s) => s.dwfRuns)
@@ -176,61 +176,55 @@ export function DwfRunsPanel() {
   const notice = useStore((s) => s.dwfResumeNotice)
   const sessionId = useStore((s) => s.currentSessionId)
   const loadDwfRuns = useStore((s) => s.loadDwfRuns)
-  const setDwfRunsPanelOpen = useStore((s) => s.setDwfRunsPanelOpen)
   const expandedRunId = useStore((s) => s.dwfExpandedRunId)
   const setDwfExpandedRunId = useStore((s) => s.setDwfExpandedRunId)
 
-  // 无会话（待命态）不开面板：run 枚举按会话
+  // 无会话（待命态）不渲染：run 枚举按会话（开关与关闭由 SidePaneHost 承担）
   if (!open || !sessionId) return null
 
   const list = runs ?? []
 
   return (
-    <div className="dwf-overlay" onClick={() => setDwfRunsPanelOpen(false)}>
-      <div className="dwf-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('chat.dwfRuns.title')}>
-        <div className="dwf-panel__header">
-          <span className="codicon codicon-repo-forked" />
-          <span className="dwf-panel__title">{t('chat.dwfRuns.title')}</span>
-          <span className="dwf-panel__session" title={sessionId}>{sessionId.slice(-8)}</span>
-          <div className="dwf-panel__spacer" />
-          <button
-            className="dwf-panel__icon-btn"
-            onClick={() => loadDwfRuns()}
-            disabled={loading}
-            title={t('chat.dwfRuns.refresh')}
-          >
-            <span className={cx('codicon', loading ? 'codicon-loading spin' : 'codicon-refresh')} />
-          </button>
-          <button className="dwf-panel__icon-btn" onClick={() => setDwfRunsPanelOpen(false)} title={t('chat.dwfRuns.close')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
+    <div className="dwf-panel dwf-panel--inline" role="region" aria-label={t('chat.dwfRuns.title')}>
+      <div className="dwf-panel__header">
+        <span className="codicon codicon-repo-forked" />
+        <span className="dwf-panel__title">{t('chat.dwfRuns.title')}</span>
+        <span className="dwf-panel__session" title={sessionId}>{sessionId.slice(-8)}</span>
+        <div className="dwf-panel__spacer" />
+        <button
+          className="dwf-panel__icon-btn"
+          onClick={() => loadDwfRuns()}
+          disabled={loading}
+          title={t('chat.dwfRuns.refresh')}
+        >
+          <span className={cx('codicon', loading ? 'codicon-loading spin' : 'codicon-refresh')} />
+        </button>
+      </div>
 
-        {error && <div className="dwf-panel__error">{error}</div>}
-        {notice && <div className="dwf-panel__notice">{notice}</div>}
+      {error && <div className="dwf-panel__error">{error}</div>}
+      {notice && <div className="dwf-panel__notice">{notice}</div>}
 
-        <div className="dwf-panel__body">
-          {runs === null ? (
-            <div className="dwf-panel__loading">
-              <span className="codicon codicon-loading spin" /> {t('chat.dwfRuns.loading')}
-            </div>
-          ) : list.length === 0 ? (
-            <div className="dwf-panel__empty">
-              <span className="codicon codicon-repo-forked" />
-              <div>{t('chat.dwfRuns.empty')}</div>
-              <span className="dwf-panel__empty-hint">{t('chat.dwfRuns.emptyHint')}</span>
-            </div>
-          ) : (
-            list.map((run) => (
-              <RunRow
-                key={run.runId}
-                run={run}
-                expanded={expandedRunId === run.runId}
-                onToggle={() => setDwfExpandedRunId(expandedRunId === run.runId ? null : run.runId)}
-              />
-            ))
-          )}
-        </div>
+      <div className="dwf-panel__body">
+        {runs === null ? (
+          <div className="dwf-panel__loading">
+            <span className="codicon codicon-loading spin" /> {t('chat.dwfRuns.loading')}
+          </div>
+        ) : list.length === 0 ? (
+          <div className="dwf-panel__empty">
+            <span className="codicon codicon-repo-forked" />
+            <div>{t('chat.dwfRuns.empty')}</div>
+            <span className="dwf-panel__empty-hint">{t('chat.dwfRuns.emptyHint')}</span>
+          </div>
+        ) : (
+          list.map((run) => (
+            <RunRow
+              key={run.runId}
+              run={run}
+              expanded={expandedRunId === run.runId}
+              onToggle={() => setDwfExpandedRunId(expandedRunId === run.runId ? null : run.runId)}
+            />
+          ))
+        )}
       </div>
     </div>
   )

@@ -24,7 +24,7 @@ import '@/i18n/config'
 import { PluginMarketPanel } from '@/components/PluginMarketPanel'
 import { HooksPanel, validateHooksConfigJson } from '@/components/HooksPanel'
 import { OffPeakPanel } from '@/components/OffPeakPanel'
-import { BackgroundTasksPanel } from '@/components/BackgroundTasksPanel'
+import { BackgroundTasksContent } from '@/components/BackgroundTasksPanel'
 import { HookTrustReviewDialog } from '@/components/HookTrustReviewDialog'
 import { PermissionApprovalDialog } from '@/components/PermissionApprovalDialog'
 import { useStore, handleResponse } from '@/store/useStore'
@@ -252,7 +252,7 @@ describe('OffPeakPanel', () => {
 
 // ============ 后台任务面板 + 信任审核 ============
 
-describe('BackgroundTasksPanel', () => {
+describe("BackgroundTasksContent", () => {
   const TASKS: BackgroundTaskItem[] = [
     { taskId: 't1', kind: 'bash', title: 'npm run build', status: 'running', startedAt: Date.now() - 90_000, sessionId: 'sess_12345678' },
     { taskId: 't2', kind: 'dynamic_workflow', title: '动态重构', status: 'failed' },
@@ -262,7 +262,7 @@ describe('BackgroundTasksPanel', () => {
     act(() => {
       useStore.setState({ bgTaskList: TASKS, bgTaskPanelOpen: true })
     })
-    render(<BackgroundTasksPanel />)
+    render(<BackgroundTasksContent />)
     expect(screen.getByText('npm run build')).toBeTruthy()
     expect(screen.getByText('动态工作流')).toBeTruthy()
     expect(screen.getByText('失败')).toBeTruthy()
@@ -274,7 +274,7 @@ describe('BackgroundTasksPanel', () => {
     act(() => {
       useStore.setState({ bgTaskPanelOpen: true, bgTaskList: null })
     })
-    render(<BackgroundTasksPanel />)
+    render(<BackgroundTasksContent />)
     expect(sent.some((m) => m.op === 'backgroundTasksSnapshot')).toBe(true)
     dispatch({ op: 'backgroundTasksSnapshot', tasks: [{ taskId: 't9', kind: 'monitor_mcp', title: '监控', status: 'running' }] })
     expect(useStore.getState().bgTaskList?.some((t) => t.taskId === 't9' && t.kind === 'monitor_mcp')).toBe(true)

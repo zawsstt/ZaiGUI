@@ -86,14 +86,13 @@ function TaskRow({ task }: { task: BackgroundTaskItem }) {
   )
 }
 
-export function BackgroundTasksPanel() {
+export function BackgroundTasksContent() {
   const { t } = useTranslation()
   const open = useStore((s) => s.bgTaskPanelOpen)
   const tasks = useStore((s) => s.bgTaskList)
   const loading = useStore((s) => s.bgTaskListLoading)
   const error = useStore((s) => s.bgTaskListError)
   const loadBgTasks = useStore((s) => s.loadBgTasks)
-  const setBgTaskPanelOpen = useStore((s) => s.setBgTaskPanelOpen)
 
   // 打开期间轮询快照（对账事件增量的盲区；关闭即停）
   useEffect(() => {
@@ -115,25 +114,21 @@ export function BackgroundTasksPanel() {
   if (!open) return null
 
   return (
-    <div className="bgt-overlay" onClick={() => setBgTaskPanelOpen(false)}>
-      <div className="bgt-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t('chat.bgTasks.title')}>
-        <div className="bgt-panel__header">
-          <span className="codicon codicon-stack" />
-          <span className="bgt-panel__title">{t('chat.bgTasks.title')}</span>
-          {running.length > 0 && <span className="bgt-panel__count">{running.length}</span>}
-          <div className="bgt-panel__spacer" />
-          <button
-            className="bgt-panel__icon-btn"
-            onClick={() => loadBgTasks()}
-            disabled={loading}
-            title={t('chat.bgTasks.refresh')}
-          >
-            <span className={cx('codicon', loading ? 'codicon-loading spin' : 'codicon-refresh')} />
-          </button>
-          <button className="bgt-panel__icon-btn" onClick={() => setBgTaskPanelOpen(false)} title={t('chat.bgTasks.close')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
+    <div className="bgt-panel bgt-panel--inline" role="region" aria-label={t('chat.bgTasks.title')}>
+      <div className="bgt-panel__header">
+        <span className="codicon codicon-stack" />
+        <span className="bgt-panel__title">{t('chat.bgTasks.title')}</span>
+        {running.length > 0 && <span className="bgt-panel__count">{running.length}</span>}
+        <div className="bgt-panel__spacer" />
+        <button
+          className="bgt-panel__icon-btn"
+          onClick={() => loadBgTasks()}
+          disabled={loading}
+          title={t('chat.bgTasks.refresh')}
+        >
+          <span className={cx('codicon', loading ? 'codicon-loading spin' : 'codicon-refresh')} />
+        </button>
+      </div>
 
         {error && <div className="bgt-panel__error">{t('chat.bgTasks.loadFailed', { error })}</div>}
 
@@ -164,13 +159,12 @@ export function BackgroundTasksPanel() {
               )}
             </>
           )}
-        </div>
       </div>
     </div>
   )
 }
 
-/** 顶栏入口按钮 + 浮层（ChatHeader chat 视图挂载；按钮带运行数徽标）*/
+/** 顶栏入口按钮（ChatHeader 挂载；面板本体由 SidePaneHost 右侧面板承载）*/
 export function BackgroundTasksHeaderButton() {
   const { t } = useTranslation()
   const open = useStore((s) => s.bgTaskPanelOpen)

@@ -43,5 +43,11 @@
     "green": "Green",
     "blue": "Blue",
     "purple": "Purple"
+  },
+  "sidePane": {
+    "title": "Side pane",
+    "workflows": "Workflows",
+    "tasks": "Background tasks",
+    "close": "Close pane"
   }
 }

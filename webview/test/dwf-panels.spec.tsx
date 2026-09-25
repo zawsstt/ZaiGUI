@@ -33,7 +33,7 @@ vi.mock('mermaid', () => ({
 }))
 
 import '@/i18n/config'
-import { DwfRunsPanel } from '@/components/DwfRunsPanel'
+import { DwfRunsContent } from '@/components/DwfRunsPanel'
 import { SavedWorkflowsPanel } from '@/components/SavedWorkflowsPanel'
 import { PermissionApprovalDialog } from '@/components/PermissionApprovalDialog'
 import { AskUserDialog } from '@/components/AskUserDialog'
@@ -84,12 +84,12 @@ afterEach(() => {
 
 // ============ DwfRunsPanel ============
 
-describe('DwfRunsPanel', () => {
+describe("DwfRunsContent", () => {
   function openPanel() {
     act(() => {
       useStore.setState({ currentSessionId: 'sess-dwf-1', dwfRunsPanelOpen: true, dwfRuns: RUNS })
     })
-    render(<DwfRunsPanel />)
+    render(<DwfRunsContent />)
   }
 
   it('渲染 run 列表：状态徽标 + 可恢复标记；恢复按钮仅 resumable run 有', () => {
@@ -154,7 +154,7 @@ describe('DwfRunsPanel', () => {
     act(() => {
       useStore.setState({ currentSessionId: null, dwfRunsPanelOpen: true, dwfRuns: RUNS })
     })
-    const { container } = render(<DwfRunsPanel />)
+    const { container } = render(<DwfRunsContent />)
     expect(container.querySelector('.dwf-panel')).toBeNull()
   })
 })

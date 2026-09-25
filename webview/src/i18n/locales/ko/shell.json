@@ -43,5 +43,11 @@
     "green": "초록",
     "blue": "파랑",
     "purple": "보라"
+  },
+  "sidePane": {
+    "title": "사이드 패널",
+    "workflows": "워크플로",
+    "tasks": "백그라운드 작업",
+    "close": "패널 닫기"
   }
 }

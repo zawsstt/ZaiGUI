@@ -43,5 +43,11 @@
     "green": "绿",
     "blue": "蓝",
     "purple": "紫"
+  },
+  "sidePane": {
+    "title": "右侧面板",
+    "workflows": "工作流",
+    "tasks": "后台任务",
+    "close": "关闭面板"
   }
 }

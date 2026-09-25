@@ -33,9 +33,8 @@ import { AskUserReviewDialog } from '@/components/AskUserReviewDialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ChangelogDialog, CHANGELOG_LAST_SEEN_KEY } from '@/components/ChangelogDialog'
 import { EnvBanner } from '@/components/EnvBanner'
-import { BackgroundTasksPanel } from '@/components/BackgroundTasksPanel'
 import { HookTrustReviewDialog } from '@/components/HookTrustReviewDialog'
-import { DwfRunsPanel } from '@/components/DwfRunsPanel'
+import { SidePaneHost } from '@/components/shell/SidePaneHost'
 import { sendToJava, isInJcef } from '@/ipc/bridge'
 import { getPersisted, setPersisted, isKvHydrated, KV_HYDRATED_EVENT, KV_DISABLED_EVENT } from '@/utils/persist'
 import { extractTitleExcerpt } from '@/utils/titleExcerpt'
@@ -305,7 +304,7 @@ export default function App() {
           regeneratingTitle={!!currentSessionId && titleRegeneratingSessionId === currentSessionId}
         />
       )}
-      sidePane={undefined /* M5：右侧面板体系（浏览器/工作流/后台任务/计划） */}
+      sidePane={<SidePaneHost />}
       overlay={
         settingsOpen ? (
           <div className="absolute inset-0 z-40 flex flex-col bg-background">
@@ -443,10 +442,6 @@ export default function App() {
 
       {/* 子代理详情弹窗（底部子代理栏 / Agent 工具卡点击打开，store 自管理开关）*/}
       <SubagentDetailDialog />
-      {/* P1-W2B 后台任务统一面板（顶栏入口浮层，store 自管理开关）*/}
-      <BackgroundTasksPanel />
-      {/* P2 DWF 动态工作流 run 面板（顶栏入口浮层，store 自管理开关）*/}
-      <DwfRunsPanel />
       {/* P1-W2B 工作区 hooks 信任审核对话（时间线卡「去审核」打开，store 自管理开关）*/}
       <HookTrustReviewDialog />
       {/* 子代理报告弹窗（与详情弹窗互斥切换：过程↔结论 来回切）*/}

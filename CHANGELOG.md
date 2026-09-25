@@ -6,6 +6,33 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.0.0] - 2026-09-26
+
+中文:
+### 重构（官方客户端形态复刻）
+- **三栏布局壳**：界面重构为官方客户端形态——左侧任务栏（可拖拽调宽/折叠）+ 中列会话区 + 右侧面板；历史页并入侧栏，设置改为覆盖层
+- **官方设计底座**：接入官方开源 UI 的 Tailwind v4 设计 token（zai 双主题），主题色阶按官方源码真值重校（中性灰阶 #161616/#202020/#2b2b2b）
+### 新增
+- 侧栏任务列表：分组（7 色）/置顶/时间线三视图，右键支持置顶、跳转标签页、新标签页打开、移入分组
+- 用户消息悬停操作条新增「从此处分支」
+- 底部状态条新增「打开终端」（联动 IDE 原生终端）；状态条移至输入区下方（官方纵向序）
+- 右侧面板：工作流 / 后台任务双 tab（原浮层迁入，可切换可关闭）
+- 设置页左侧改为官方命名文本导航，分区命名与排序对齐官方（常规/模型/浏览器/子智能体/技能/MCP/Hooks/插件/自动化…）
+- 文件编辑组卡标题改官方变更摘要句式（「已更改 N 个文件 +X −Y」）
+- 动态工作流灰度门：连接就绪后自动开启（/workflow 与 CreateWorkflow 工具面可用）
+English:
+### Restyle (official client replica)
+- **Three-column shell**: layout rebuilt to match the official client — left task sidebar (resizable/collapsible) + center conversation + right pane; history folded into the sidebar, settings becomes an overlay
+- **Official design tokens**: Tailwind v4 tokens from the official open-source UI (zai light/dark); palette re-calibrated to source-of-truth neutrals (#161616/#202020/#2b2b2b)
+### Added
+- Sidebar task list: grouped (7 colors) / pinned / timeline views; context menu supports pin, reveal-in-tab, open-in-new-tab, move-to-group
+- "Fork from here" action on user message hover bar
+- "Open terminal" in the bottom status strip (activates the IDE native terminal); status strip moved below the composer (official vertical order)
+- Right pane: Workflows / Background tasks tabs (migrated from floating overlays; switchable and closable)
+- Settings adopts the official named-text navigation with official section naming and ordering
+- File-edit group card title switched to the official change-summary phrasing
+- Dynamic workflow gate now auto-enabled on connect (/workflow and CreateWorkflow tool surface available)
+
 ## [1.0.0] - 2026-09-24
 
 中文:

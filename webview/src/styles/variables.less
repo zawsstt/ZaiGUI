@@ -1,36 +1,37 @@
 /**
  * CSS 变量定义（暗+亮双主题）
  *
- * 配色来源：ZCode 官方客户端暗色主题取色（暖调近黑 + 官方橙 accent），
- *           历史基线为 cc-gui variables.less（规划文档第三节），变量名全部保留
+ * 配色来源（2.0.0 起对齐源码真值）：ZCode 官方开源 packages/ui/src/styles.css 的
+ *   zai-dark/zai-light token（#161616/#202020/#2b2b2b 中性灰阶 + 黑白反转 brand），
+ *   详见 docs/style-spec-official.md「目测→源码系统性纠偏」。变量名保留 cc-gui 基线。
  * 切换机制：document.documentElement.setAttribute('data-theme', 'dark'|'light')
  *
  * 用法：在任意 .less 里写 `background: var(--bg-primary);`
  */
 
-/* ============ 默认：暗色主题 ============ */
+/* ============ 默认：暗色主题（zai-dark 真值） ============ */
 :root {
   /* 背景层级 */
-  --bg-primary: #1b1b1a;     /* 主背景（官方暖黑，非 VS Code 冷黑） */
+  --bg-primary: #161616;     /* 主背景（官方 --color-background/--color-sidebar） */
   --bg-chat: var(--bg-primary); /* 聊天区背景（cc-gui：用户可自定义）*/
-  --bg-secondary: #202020;   /* 次背景（侧栏、输入区） */
-  --bg-tertiary: #262625;    /* 三级背景 */
-  --bg-elevated: #2a2a29;    /* 凸起卡片 */
-  --bg-hover: #2f2f2e;
-  --bg-active: #353534;
+  --bg-secondary: #202020;   /* 次背景（官方 --color-header/--color-panel/--color-tab） */
+  --bg-tertiary: #2b2b2b;    /* 三级背景（官方 --color-card/--color-popover/--color-input） */
+  --bg-elevated: #2b2b2b;    /* 凸起卡片（官方 --color-card） */
+  --bg-hover: #262626;       /* ≈官方 --color-hover(白5%)落在 #202020 面板上 */
+  --bg-active: #2e2e2e;      /* ≈官方 --color-selected(白10%) */
   --bg-overlay: rgba(0, 0, 0, 0.4);
 
   /* 边框 */
-  --border-primary: #343432;
-  --border-secondary: #2a2a29;
-  --border-hover: #4a4a4f;   /* cc-gui：按钮/输入框 hover 边框 */
-  --border-focus: #ec8b33;   /* 官方橙：focus 描边对齐 accent */
+  --border-primary: #363636;   /* ≈官方 rgba(255,255,255,0.1) 落在 #161616 上的实色近似 */
+  --border-secondary: #2e2e2e; /* 官方弱一档的内部分隔 */
+  --border-hover: #454545;     /* ≈官方 rgba(255,255,255,0.15) */
+  --border-focus: #ec8b33;   /* 保留橙 focus 描边（可访问性优先；M4 与官方 input-border-focused 对拍后再定） */
 
-  /* 文字层级 */
-  --text-primary: #d6d6d4;
-  --text-secondary: #ebebe9;
+  /* 文字层级（官方 foreground = neutral-300；secondary/subtle 按官方梯度取近似实色） */
+  --text-primary: #d4d4d4;
+  --text-secondary: #e5e5e5;
   --text-tertiary: #8f8f8c;
-  --text-muted: #6b6b68;
+  --text-muted: #646464;
   --text-placeholder: #70706d;
 
   /* 字号规范（四档，主题无关；设置页各视图统一引用，新页面勿再硬编码 px）
@@ -113,12 +114,11 @@
   --code-copy-hover-color: rgba(255, 255, 255, 0.9);
   --code-copy-hover-bg: rgba(255, 255, 255, 0.1);
 
-  /* 下拉弹层（input-box selector-dropdown；曾长期未定义走到硬编码深色 fallback，
-   * 亮色主题下不跟随——补齐双主题定义，暗色值=原 fallback 保持观感不变）*/
-  --dropdown-bg: #252526;
-  --dropdown-border: #454545;
-  --dropdown-hover: #2a2d2e;
-  --dropdown-selected: #094771;
+  /* 下拉弹层（input-box selector-dropdown；对齐官方 --color-menu 系）*/
+  --dropdown-bg: #2b2b2b;
+  --dropdown-border: #363636;
+  --dropdown-hover: #363636;
+  --dropdown-selected: #2e2e2e;
 
   /* 会话内搜索高亮（曾未定义且无 fallback → 高亮不显示的隐性 bug）*/
   --color-search-block-border: #f5b942;
@@ -129,9 +129,9 @@
   /* 消息/会话条目分隔线（暗色=原 fallback 白色低透明）*/
   --color-message-divider: rgba(255, 255, 255, 0.04);
 
-  /* 滚动条 */
-  --scrollbar-thumb: #3a3a3a;
-  --scrollbar-thumb-hover: #4a4a4a;
+  /* 滚动条（对齐官方 --color-border 弱灰） */
+  --scrollbar-thumb: #333333;
+  --scrollbar-thumb-hover: #454545;
 
   /* 链接 */
   --link-color: #64b5f6;
@@ -166,29 +166,29 @@
   --font-mono: 'Consolas', 'Monaco', 'Courier New', monospace;
 }
 
-/* ============ 亮色主题 ============ */
+/* ============ 亮色主题（zai-light 真值） ============ */
 [data-theme='light'] {
-  /* 背景层级 */
-  --bg-primary: #ffffff;
+  /* 背景层级（官方 neutral-50 底 / neutral-100 面板 / white 卡片） */
+  --bg-primary: #fafafa;
   --bg-chat: var(--bg-primary);
-  --bg-secondary: #f3f3f3;
-  --bg-tertiary: #ececec;
+  --bg-secondary: #f5f5f5;
+  --bg-tertiary: #f5f5f5;
   --bg-elevated: #ffffff;
-  --bg-hover: #e8e8e8;
-  --bg-active: #dcdcdc;
+  --bg-hover: #ededed;
+  --bg-active: #e5e5e5;
   --bg-overlay: rgba(0, 0, 0, 0.1);
 
   /* 边框 */
-  --border-primary: #d4d4d4;
-  --border-secondary: #e0e0e0;
-  --border-hover: #a0a0a0;
+  --border-primary: #e6e6e6;
+  --border-secondary: #ededed;
+  --border-hover: #cccccc;
   --border-focus: var(--accent); /* 与暗色同步：focus 描边对齐官方橙（亮色取加深值）*/
 
-  /* 文字层级 */
-  --text-primary: #333333;
-  --text-secondary: #1e1e1e;
-  --text-tertiary: #616161;
-  --text-muted: #999999;
+  /* 文字层级（官方 neutral-700/900 前景） */
+  --text-primary: #404040;
+  --text-secondary: #171717;
+  --text-tertiary: #6b6b6b;
+  --text-muted: #a3a3a3;
   --text-placeholder: #a0a0a0;
 
   /* 强调色 */
@@ -257,11 +257,11 @@
   --code-copy-hover-color: rgba(0, 0, 0, 0.85);
   --code-copy-hover-bg: rgba(0, 0, 0, 0.08);
 
-  /* 下拉弹层（亮色值对齐 VSCode Light 风格）*/
+  /* 下拉弹层（对齐官方 menu 系：white 底 / 黑10% 边） */
   --dropdown-bg: #ffffff;
-  --dropdown-border: #cecece;
-  --dropdown-hover: #eaeaea;
-  --dropdown-selected: #d6e7fb;
+  --dropdown-border: #e6e6e6;
+  --dropdown-hover: #f5f5f5;
+  --dropdown-selected: #ededed;
 
   /* 会话内搜索高亮（黄系双主题可读，当前项加深）*/
   --color-search-block-border: #c48a10;
@@ -273,8 +273,8 @@
   --color-message-divider: rgba(0, 0, 0, 0.06);
 
   /* 滚动条 */
-  --scrollbar-thumb: #c1c1c1;
-  --scrollbar-thumb-hover: #a8a8a8;
+  --scrollbar-thumb: #d4d4d4;
+  --scrollbar-thumb-hover: #b8b8b8;
 
   /* 链接 */
   --link-color: #0969da;

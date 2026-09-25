@@ -1,0 +1,19 @@
+{
+  "toggleSidebar": "收合/展開側欄",
+  "tasksHeader": "任務",
+  "newTask": "新建任務",
+  "newSessionDisabled": "目前已是空會話",
+  "searchPlaceholder": "搜尋任務…",
+  "emptyNoSession": "暫無會話，新建任務開始",
+  "emptyNoMatch": "沒有符合的任務",
+  "archivedHeader": "已封存",
+  "archivedLoading": "載入中…",
+  "archivedEmpty": "暫無封存會話",
+  "settings": "設定",
+  "ctxLocate": "跳到所在分頁",
+  "ctxNewTab": "在新分頁開啟",
+  "ctxArchive": "封存",
+  "deleteConfirmTitle": "刪除封存會話",
+  "deleteConfirmMessage": "確定刪除「{{title}}」？刪除後無法復原。",
+  "deleteConfirmOk": "刪除"
+}

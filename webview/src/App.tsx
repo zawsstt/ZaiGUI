@@ -1,22 +1,26 @@
 /**
- * 主布局（cc-gui 风格：无侧边栏，Header 视图切换）
+ * 主布局（M2 起为官方三栏壳形态，参照 WorkspaceShellLayout）
  *
- * currentView: 'chat' | 'history' | 'settings'
- *   - chat：常驻挂载（切走时 display:none，保留滚动位置与输入草稿）
- *   - history：历史会话列表（条件渲染）
- *   - settings：设置视图（左侧导航 + 用量查询/记忆，条件渲染）
+ * PluginShellLayout：
+ *   左侧栏（SessionSidebar：任务列表/搜索/归档/设置入口）
+ *   + 中列（ChatHeader 薄顶栏 + EnvBanner + ChatView + StatusPanel + InputBox）
+ *   + 右侧面板槽（M5 填充）
+ * 设置页改为覆盖层（官方 WorkspaceSettingsLayer 同形态）；历史整页撤掉，能力并入侧栏。
+ * 会话区常驻挂载（覆盖层叠加其上，滚动位置与输入草稿不丢——
+ * InputBox 正文存于 contenteditable DOM，卸载即丢）。
  *
- * Header 按钮：新会话/历史/设置已实现；新Tab→createTab op；搜索→会话内搜索面板
+ * 顶栏按钮：新会话/新Tab/浏览器/后台任务/DWF/搜索已实现；侧栏开关常驻顶栏与侧栏。
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from '@/store/useStore'
 import { useTheme } from '@/hooks/useTheme'
+import { PluginShellLayout } from '@/components/shell/PluginShellLayout'
+import { SessionSidebar } from '@/components/shell/SessionSidebar'
 import { ChatHeader } from '@/components/ChatHeader'
 import { ChatView } from '@/components/ChatView'
 import { StatusPanel } from '@/components/StatusPanel'
-import { HistoryView } from '@/components/HistoryView'
 import { SettingsView } from '@/components/SettingsView'
 import { InputBox } from '@/components/InputBox'
 import { AskUserDialog } from '@/components/AskUserDialog'
@@ -38,8 +42,6 @@ import { extractTitleExcerpt } from '@/utils/titleExcerpt'
 import { APP_VERSION } from '@/version/version'
 import './styles/global.less'
 import './styles/buttons.less'
-
-type View = 'chat' | 'history' | 'settings'
 
 export default function App() {
   const { t } = useTranslation()
@@ -64,7 +66,6 @@ export default function App() {
   const archivedLoading = useStore((s) => s.archivedLoading)
   // action 引用稳定，单独取不触发重渲染
   const init = useStore((s) => s.init)
-  const loadSessions = useStore((s) => s.loadSessions)
   const selectSession = useStore((s) => s.selectSession)
   const resetToNewSession = useStore((s) => s.resetToNewSession)
   const stopStreaming = useStore((s) => s.stopStreaming)
@@ -91,28 +92,39 @@ export default function App() {
   // IDE 主题同步
   useTheme()
 
-  // 视图切换（dev 辅助：浏览器 mock 验收可带 #settings/#basic/#other/#skills/#mcp/#usage 直达，
-  // 前缀需与 SettingsView 的页签 hash 白名单一致；#mcp/<服务器名> 直达并自动展开该卡片；
-  // JCEF 内 hash 恒空不影响生产）
+  // 设置覆盖层（dev 辅助：浏览器 mock 验收可带 #settings/#basic/#other/#skills/#mcp/#usage
+  // 直达，前缀需与 SettingsView 的页签 hash 白名单一致；#mcp/<服务器名> 直达并自动展开
+  // 该卡片；JCEF 内 hash 恒空不影响生产）
   const settingsHashes = ['#settings', '#basic', '#models', '#other', '#skills', '#agents', '#mcp', '#market', '#hooks', '#offpeak', '#usage']
-  const isSettingsHash = settingsHashes.some(
-    (h) => window.location.hash === h || window.location.hash.startsWith(h + '/'),
-  )
-  const [currentView, setCurrentView] = useState<View>(
-    !isInJcef() && isSettingsHash ? 'settings' : 'chat',
-  )
+  const [settingsOpen, setSettingsOpen] = useState(() => {
+    if (isInJcef()) return false
+    return settingsHashes.some(
+      (h) => window.location.hash === h || window.location.hash.startsWith(h + '/'),
+    )
+  })
 
-  // 会话内搜索面板（仅 chat 视图）
+  /** 打开设置覆盖层（可带分区深链；EnvBanner/InputBox 的入口共用） */
+  const openSettings = (section?: 'env' | 'agents' | 'models') => {
+    if (section) setPendingSettingsSection(section)
+    setSettingsOpen(true)
+  }
+
+  // 会话内搜索面板
   const [searchOpen, setSearchOpen] = useState(false)
 
-  // 离开 chat 视图自动关闭搜索（清理由面板卸载 effect 兜底）
+  // Esc 关闭设置覆盖层（输入态不拦；弹窗类由各自组件处理）
   useEffect(() => {
-    if (currentView !== 'chat') setSearchOpen(false)
-  }, [currentView])
+    if (!settingsOpen) return
+    const handler = (e: KeyboardEvent) => {
+      if (e.isComposing) return
+      if (e.key === 'Escape') setSettingsOpen(false)
+    }
+    document.addEventListener('keydown', handler, true)
+    return () => document.removeEventListener('keydown', handler, true)
+  }, [settingsOpen])
 
   // Ctrl+F / Cmd+F 打开会话内搜索（capture 阶段拦截；跳过 IME 组合态）
   useEffect(() => {
-    if (currentView !== 'chat') return
     const handler = (e: KeyboardEvent) => {
       if (e.isComposing) return
       const isMac = navigator.platform.toLowerCase().includes('mac')
@@ -124,7 +136,7 @@ export default function App() {
     }
     document.addEventListener('keydown', handler, true)
     return () => document.removeEventListener('keydown', handler, true)
-  }, [currentView])
+  }, [])
 
   // 全局拦 OS 文件拖入：避免 Chromium 默认行为把文件当 navigation 加载导致 webview 跳走
   // IDE 侧 AWT DropTarget（ZCodeToolWindowPanel.registerFileDropTarget）已消费 OS 事件，
@@ -253,136 +265,126 @@ export default function App() {
   }, [sessionTitle, currentSessionId])
 
   return (
-    <div className="app">
-      <ChatHeader
-        currentView={currentView}
-        sessionTitle={sessionTitle}
-        onBack={() => setCurrentView('chat')}
-        newSessionDisabled={currentSessionEmpty}
-        onNewSession={handleNewSession}
-        onNewTab={() => sendToJava({ op: 'createTab' })}
-        onOpenBrowser={() => sendToJava({ op: 'toggleBrowserPane' })}
-        onSearch={() => setSearchOpen(true)}
-        onHistory={() => setCurrentView('history')}
-        onSettings={() => setCurrentView('settings')}
-        onTitleChange={(t) => {
-          if (currentSessionId) renameSession(currentSessionId, t)
-        }}
-        onRegenerateTitle={() => {
-          if (currentSessionId) regenerateSessionTitle(currentSessionId)
-        }}
-        canRegenerateTitle={canRegenerateTitle}
-        regeneratingTitle={!!currentSessionId && titleRegeneratingSessionId === currentSessionId}
-      />
+    <PluginShellLayout
+      sidebar={(api) => (
+        <SessionSidebar
+          {...api}
+          sessions={sessions}
+          currentSessionId={currentSessionId}
+          archivedSessions={archivedSessions}
+          archivedLoading={archivedLoading}
+          newSessionDisabled={currentSessionEmpty}
+          onNewSession={handleNewSession}
+          onSelect={selectSession}
+          onArchive={archiveSession}
+          onRestore={restoreSession}
+          onDeleteArchived={deleteArchivedSession}
+          onLoadArchived={loadArchivedSessions}
+          onLocate={locateSessionTab}
+          onOpenNewTab={openSessionNewTab}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      )}
+      header={(api) => (
+        <ChatHeader
+          sessionTitle={sessionTitle}
+          sidebarVisible={!api.collapsed}
+          onToggleSidebar={api.toggle}
+          newSessionDisabled={currentSessionEmpty}
+          onNewSession={handleNewSession}
+          onNewTab={() => sendToJava({ op: 'createTab' })}
+          onOpenBrowser={() => sendToJava({ op: 'toggleBrowserPane' })}
+          onSearch={() => setSearchOpen(true)}
+          onTitleChange={(tt) => {
+            if (currentSessionId) renameSession(currentSessionId, tt)
+          }}
+          onRegenerateTitle={() => {
+            if (currentSessionId) regenerateSessionTitle(currentSessionId)
+          }}
+          canRegenerateTitle={canRegenerateTitle}
+          regeneratingTitle={!!currentSessionId && titleRegeneratingSessionId === currentSessionId}
+        />
+      )}
+      sidePane={undefined /* M5：右侧面板体系（浏览器/工作流/后台任务/计划） */}
+      overlay={
+        settingsOpen ? (
+          <div className="absolute inset-0 z-40 flex flex-col bg-background">
+            <SettingsView onBack={() => setSettingsOpen(false)} />
+          </div>
+        ) : undefined
+      }
+      footerBars={
+        <>
+          {lastNotice && (
+            <div className="app__notice-bar">
+              <span>⏳ {lastNotice}</span>
+              <button className="app__error-close" onClick={clearNotice} aria-label={t('app.errorCloseAria')}>
+                <span className="codicon codicon-close" />
+              </button>
+            </div>
+          )}
+
+          {lastError && (
+            <div className="app__error-bar">
+              <span>⚠️ {lastError}</span>
+              <button className="app__error-close" onClick={clearError} title={t('app.errorClose')} aria-label={t('app.errorCloseAria')}>
+                <span className="codicon codicon-close" />
+              </button>
+            </div>
+          )}
+
+          {/* 轻量 toast */}
+          {toast && <div className="app__toast">{toast}</div>}
+
+          {/* 驻留水位提醒（缺陷BA）：通栏信息条（与 notice-bar 同构）——悬浮 toast 在窄
+              面板下被挤成窄卡多行且关闭钮悬空（六轮用户反馈），通栏能用满面板宽度；
+              停留 14s 自动消失（上方 useEffect）*/}
+          {residentPoolNotice && (
+            <div className="app__notice-bar">
+              <span>⚠️ {residentPoolNotice}</span>
+              <button className="app__error-close" onClick={clearResidentPoolNotice} aria-label={t('app.errorCloseAria')}>
+                <span className="codicon codicon-close" />
+              </button>
+            </div>
+          )}
+
+          {/* AI 标题重生成失败提示：6s 自动消失（上方 useEffect），可手动关闭 */}
+          {sessionTitleRegenError && (
+            <div className="app__notice-bar">
+              <span>⚠️ {sessionTitleRegenError}</span>
+              <button className="app__error-close" onClick={clearSessionTitleRegenError} aria-label={t('app.errorCloseAria')}>
+                <span className="codicon codicon-close" />
+              </button>
+            </div>
+          )}
+        </>
+      }
+    >
       {/* 环境提醒条：node/zcode.cjs/凭证任一异常时显示（仅异常渲染，正常保持安静）*/}
-      <EnvBanner
-        onGoSettings={() => {
-          setPendingSettingsSection('env')
-          setCurrentView('settings')
-        }}
+      <EnvBanner onGoSettings={() => openSettings('env')} />
+
+      {/* 会话区常驻挂载（设置覆盖层叠加其上，滚动位置与输入草稿保留——
+          InputBox 正文存于 contenteditable DOM，卸载即丢）*/}
+      <ChatView
+        messages={messages}
+        loading={loadingMessages}
+        waiting={streaming}
+        waitingSince={waitingSince ?? undefined}
+        streamingMessageId={streamingMessageId}
+        compacting={compacting}
+        searchOpen={searchOpen}
+        onSearchClose={() => setSearchOpen(false)}
       />
-
-      <div className="app__body">
-        {/* chat 视图常驻挂载（切历史/设置时 display:none，保留消息滚动位置与输入草稿——
-            InputBox 正文存于 contenteditable DOM，卸载即丢）*/}
-        <div
-          style={
-            currentView === 'chat'
-              ? { display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', overflow: 'hidden' }
-              : { display: 'none' }
-          }
-        >
-          <ChatView
-            messages={messages}
-            loading={loadingMessages}
-            waiting={streaming}
-            waitingSince={waitingSince ?? undefined}
-            streamingMessageId={streamingMessageId}
-            compacting={compacting}
-            searchOpen={searchOpen}
-            onSearchClose={() => setSearchOpen(false)}
-          />
-          <StatusPanel />
-          <InputBox
-            onSend={(text, _filePaths, attachments) => sendMessage(text, attachments)}
-            isStreaming={streaming}
-            onStop={stopStreaming}
-            currentModel={currentModel}
-            onModelSelect={(modelId, providerId) => setModel(modelId, providerId)}
-            onOpenAgentSettings={() => {
-              setPendingSettingsSection('agents')
-              setCurrentView('settings')
-            }}
-            onOpenModelSettings={() => {
-              setPendingSettingsSection('models')
-              setCurrentView('settings')
-            }}
-          />
-        </div>
-
-        {currentView === 'history' && (
-          <HistoryView
-            sessions={sessions}
-            archivedSessions={archivedSessions}
-            archivedLoading={archivedLoading}
-            currentSessionId={currentSessionId}
-            onLocate={locateSessionTab}
-            onOpenNewTab={openSessionNewTab}
-            onSelect={selectSession}
-            onBack={() => setCurrentView('chat')}
-            onArchive={archiveSession}
-            onRestore={restoreSession}
-            onDeleteArchived={deleteArchivedSession}
-            onRefresh={loadSessions}
-            onLoadArchived={loadArchivedSessions}
-          />
-        )}
-
-        {currentView === 'settings' && <SettingsView onBack={() => setCurrentView('chat')} />}
-      </div>
-
-      {lastNotice && (
-        <div className="app__notice-bar">
-          <span>⏳ {lastNotice}</span>
-          <button className="app__error-close" onClick={clearNotice} aria-label={t('app.errorCloseAria')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
-      )}
-
-      {lastError && (
-        <div className="app__error-bar">
-          <span>⚠️ {lastError}</span>
-          <button className="app__error-close" onClick={clearError} title={t('app.errorClose')} aria-label={t('app.errorCloseAria')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
-      )}
-
-      {/* 轻量 toast */}
-      {toast && <div className="app__toast">{toast}</div>}
-
-      {/* 驻留水位提醒（缺陷BA）：通栏信息条（与 notice-bar 同构）——悬浮 toast 在窄
-          面板下被挤成窄卡多行且关闭钮悬空（六轮用户反馈），通栏能用满面板宽度；
-          停留 14s 自动消失（上方 useEffect）*/}
-      {residentPoolNotice && (
-        <div className="app__notice-bar">
-          <span>⚠️ {residentPoolNotice}</span>
-          <button className="app__error-close" onClick={clearResidentPoolNotice} aria-label={t('app.errorCloseAria')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
-      )}
-
-      {/* AI 标题重生成失败提示：6s 自动消失（上方 useEffect），可手动关闭 */}
-      {sessionTitleRegenError && (
-        <div className="app__notice-bar">
-          <span>⚠️ {sessionTitleRegenError}</span>
-          <button className="app__error-close" onClick={clearSessionTitleRegenError} aria-label={t('app.errorCloseAria')}>
-            <span className="codicon codicon-close" />
-          </button>
-        </div>
-      )}
+      <StatusPanel />
+      <InputBox
+        onSend={(text, _filePaths, attachments) => sendMessage(text, attachments)}
+        isStreaming={streaming}
+        onStop={stopStreaming}
+        currentModel={currentModel}
+        onModelSelect={(modelId, providerId) => setModel(modelId, providerId)}
+        onOpenAgentSettings={() => openSettings('agents')}
+        onOpenModelSettings={() => openSettings('models')}
+      />
 
       {/* 新建会话二次确认 */}
       {confirmNewSession && (
@@ -462,6 +464,6 @@ export default function App() {
           }}
         />
       )}
-    </div>
+    </PluginShellLayout>
   )
 }

@@ -12,6 +12,8 @@
     "browser": "ブラウザー（展開/折りたたみ）",
     "searchSession": "会話を検索",
     "history": "履歴",
+    "showSidebar": "サイドバーを表示",
+    "hideSidebar": "サイドバーを隠す",
     "settings": "設定",
     "sessionTitleAria": "セッションタイトル",
     "saveTitleAria": "タイトルを保存",

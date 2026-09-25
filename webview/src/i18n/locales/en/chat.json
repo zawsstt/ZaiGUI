@@ -12,6 +12,8 @@
     "browser": "Browser (expand/collapse)",
     "searchSession": "Search conversation",
     "history": "History",
+    "showSidebar": "Show sidebar",
+    "hideSidebar": "Hide sidebar",
     "settings": "Settings",
     "sessionTitleAria": "Session title",
     "saveTitleAria": "Save title",

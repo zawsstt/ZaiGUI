@@ -1,0 +1,19 @@
+{
+  "toggleSidebar": "사이드바 전환",
+  "tasksHeader": "작업",
+  "newTask": "새 작업",
+  "newSessionDisabled": "현재 세션이 이미 비어 있습니다",
+  "searchPlaceholder": "작업 검색…",
+  "emptyNoSession": "세션이 없습니다. 새 작업을 시작하세요",
+  "emptyNoMatch": "일치하는 작업이 없습니다",
+  "archivedHeader": "보관됨",
+  "archivedLoading": "불러오는 중…",
+  "archivedEmpty": "보관된 세션이 없습니다",
+  "settings": "설정",
+  "ctxLocate": "해당 탭에서 보기",
+  "ctxNewTab": "새 탭에서 열기",
+  "ctxArchive": "보관",
+  "deleteConfirmTitle": "보관된 세션 삭제",
+  "deleteConfirmMessage": "\"{{title}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
+  "deleteConfirmOk": "삭제"
+}

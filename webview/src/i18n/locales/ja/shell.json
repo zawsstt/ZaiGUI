@@ -1,0 +1,19 @@
+{
+  "toggleSidebar": "サイドバーの切り替え",
+  "tasksHeader": "タスク",
+  "newTask": "新規タスク",
+  "newSessionDisabled": "現在のセッションは空です",
+  "searchPlaceholder": "タスクを検索…",
+  "emptyNoSession": "セッションがありません。新規タスクから始めましょう",
+  "emptyNoMatch": "一致するタスクがありません",
+  "archivedHeader": "アーカイブ済み",
+  "archivedLoading": "読み込み中…",
+  "archivedEmpty": "アーカイブされたセッションはありません",
+  "settings": "設定",
+  "ctxLocate": "タブで表示",
+  "ctxNewTab": "新しいタブで開く",
+  "ctxArchive": "アーカイブ",
+  "deleteConfirmTitle": "アーカイブ済みセッションを削除",
+  "deleteConfirmMessage": "「{{title}}」を削除しますか？元に戻せません。",
+  "deleteConfirmOk": "削除"
+}

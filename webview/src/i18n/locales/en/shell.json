@@ -1,0 +1,19 @@
+{
+  "toggleSidebar": "Toggle sidebar",
+  "tasksHeader": "Tasks",
+  "newTask": "New task",
+  "newSessionDisabled": "Current session is already empty",
+  "searchPlaceholder": "Search tasks…",
+  "emptyNoSession": "No sessions yet — start a new task",
+  "emptyNoMatch": "No matching tasks",
+  "archivedHeader": "Archived",
+  "archivedLoading": "Loading…",
+  "archivedEmpty": "No archived sessions",
+  "settings": "Settings",
+  "ctxLocate": "Reveal in its tab",
+  "ctxNewTab": "Open in new tab",
+  "ctxArchive": "Archive",
+  "deleteConfirmTitle": "Delete archived session",
+  "deleteConfirmMessage": "Delete \"{{title}}\"? This cannot be undone.",
+  "deleteConfirmOk": "Delete"
+}

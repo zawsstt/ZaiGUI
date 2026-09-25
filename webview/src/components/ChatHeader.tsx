@@ -1,12 +1,10 @@
 /**
- * ChatHeader（照抄 cc-gui ChatHeader.tsx 结构）
+ * ChatHeader — 中列薄顶栏（M2 起随三栏壳重构）
  *
- * - chat 视图：左侧会话标题（hover 铅笔可编辑）+ 右侧 icon 按钮组
- * - history 视图：左侧返回按钮，右侧按钮组隐藏
- * - settings 视图：返回 null（设置视图自带关闭）
- *
- * 按钮取舍（后端无能力 → 点击 toast「暂未支持」）：
- *   新会话(plus) ✓ / 新Tab(split-horizontal) ✗ / 搜索(search) ✗ / 历史(history) ✓ / 设置(settings-gear) ✗
+ * - 左侧：侧栏开关 + 会话标题（hover 铅笔可编辑 / 刷新 AI 重生成）
+ * - 右侧：icon 按钮组（新会话/新Tab/浏览器/后台任务/DWF/搜索）
+ * - 历史/设置入口移出（历史=侧栏任务列表；设置=覆盖层，入口在侧栏底部）
+ * - 视图切换职责取消：壳内会话区常驻挂载
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -16,34 +14,18 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { BackgroundTasksHeaderButton } from './BackgroundTasksPanel'
 import { DwfRunsHeaderButton } from './DwfRunsPanel'
 
-/** 返回箭头（cc-gui Icons.tsx BackIcon 简化版）*/
-function BackIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M10 3L5 8L10 13"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 interface Props {
-  currentView: 'chat' | 'history' | 'settings'
   sessionTitle: string
+  /** 侧栏是否可见（M2 起侧栏开关常驻顶栏，折叠后仍可展开） */
+  sidebarVisible: boolean
+  onToggleSidebar: () => void
   /** 空会话（无对话历史）时置灰新会话按钮——再建只会堆空会话 */
   newSessionDisabled?: boolean
-  onBack: () => void
   onNewSession: () => void
   onNewTab: () => void
   /** 浏览器开关：展开/收起本会话内嵌浏览器分栏（AI browser-use 也用它）*/
   onOpenBrowser: () => void
   onSearch: () => void
-  onHistory: () => void
-  onSettings: () => void
   onTitleChange: (newTitle: string) => void
   /** AI 重新生成会话标题（有对话内容才可点；确认弹窗在组件内）*/
   onRegenerateTitle: () => void
@@ -54,74 +36,61 @@ interface Props {
 }
 
 export function ChatHeader({
-  currentView,
   sessionTitle,
+  sidebarVisible,
+  onToggleSidebar,
   newSessionDisabled = false,
-  onBack,
   onNewSession,
   onNewTab,
   onOpenBrowser,
   onSearch,
-  onHistory,
-  onSettings,
   onTitleChange,
   onRegenerateTitle,
   canRegenerateTitle,
   regeneratingTitle,
 }: Props) {
   const { t } = useTranslation()
-  // settings 视图不渲染（SettingsView 自带关闭入口）
-  if (currentView === 'settings') return null
 
   return (
     <div className="header">
       <div className="header-left">
-        {currentView === 'history' ? (
-          <button className="back-button" onClick={onBack} data-tooltip={t('chat.header.back')}>
-            <BackIcon /> {t('chat.header.back')}
-          </button>
-        ) : (
-          <SessionTitle
-            title={sessionTitle}
-            onTitleChange={onTitleChange}
-            onRegenerate={onRegenerateTitle}
-            canRegenerate={canRegenerateTitle}
-            regenerating={regeneratingTitle}
-          />
-        )}
+        <button
+          className="icon-button"
+          onClick={onToggleSidebar}
+          data-tooltip={sidebarVisible ? t('chat.header.hideSidebar') : t('chat.header.showSidebar')}
+        >
+          <span className="codicon codicon-layout-sidebar-left" />
+        </button>
+        <SessionTitle
+          title={sessionTitle}
+          onTitleChange={onTitleChange}
+          onRegenerate={onRegenerateTitle}
+          canRegenerate={canRegenerateTitle}
+          regenerating={regeneratingTitle}
+        />
       </div>
       <div className="header-right">
-        {currentView === 'chat' && (
-          <>
-            <button
-              className="icon-button"
-              onClick={onNewSession}
-              disabled={newSessionDisabled}
-              data-tooltip={newSessionDisabled ? t('chat.header.newSessionDisabled') : t('chat.header.newSession')}
-            >
-              <span className="codicon codicon-plus" />
-            </button>
-            <button className="icon-button" onClick={onNewTab} data-tooltip={t('chat.header.newTab')}>
-              <span className="codicon codicon-split-horizontal" />
-            </button>
-            <button className="icon-button" onClick={onOpenBrowser} data-tooltip={t('chat.header.browser')}>
-              <span className="codicon codicon-browser" />
-            </button>
-            {/* P1-W2B 后台任务统一面板入口（浮层在 App 挂载，运行数徽标随账本刷新）*/}
-            <BackgroundTasksHeaderButton />
-            {/* P2 DWF 动态工作流 run 面板入口（紧邻后台任务；当前会话 run 枚举）*/}
-            <DwfRunsHeaderButton />
-            <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
-              <span className="codicon codicon-search" />
-            </button>
-            <button className="icon-button" onClick={onHistory} data-tooltip={t('chat.header.history')}>
-              <span className="codicon codicon-history" />
-            </button>
-            <button className="icon-button" onClick={onSettings} data-tooltip={t('chat.header.settings')}>
-              <span className="codicon codicon-settings-gear" />
-            </button>
-          </>
-        )}
+        <button
+          className="icon-button"
+          onClick={onNewSession}
+          disabled={newSessionDisabled}
+          data-tooltip={newSessionDisabled ? t('chat.header.newSessionDisabled') : t('chat.header.newSession')}
+        >
+          <span className="codicon codicon-plus" />
+        </button>
+        <button className="icon-button" onClick={onNewTab} data-tooltip={t('chat.header.newTab')}>
+          <span className="codicon codicon-split-horizontal" />
+        </button>
+        <button className="icon-button" onClick={onOpenBrowser} data-tooltip={t('chat.header.browser')}>
+          <span className="codicon codicon-browser" />
+        </button>
+        {/* P1-W2B 后台任务统一面板入口（浮层在 App 挂载，运行数徽标随账本刷新）*/}
+        <BackgroundTasksHeaderButton />
+        {/* P2 DWF 动态工作流 run 面板入口（紧邻后台任务；当前会话 run 枚举）*/}
+        <DwfRunsHeaderButton />
+        <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
+          <span className="codicon codicon-search" />
+        </button>
       </div>
     </div>
   )

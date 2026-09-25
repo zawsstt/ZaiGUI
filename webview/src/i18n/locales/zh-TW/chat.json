@@ -12,6 +12,8 @@
     "browser": "瀏覽器（展開/收起）",
     "searchSession": "搜尋會話",
     "history": "歷史記錄",
+    "showSidebar": "展開側欄",
+    "hideSidebar": "收合側欄",
     "settings": "設定",
     "sessionTitleAria": "會話標題",
     "saveTitleAria": "儲存標題",

@@ -1,0 +1,19 @@
+{
+  "toggleSidebar": "收起/展开侧栏",
+  "tasksHeader": "任务",
+  "newTask": "新建任务",
+  "newSessionDisabled": "当前已是空会话",
+  "searchPlaceholder": "搜索任务…",
+  "emptyNoSession": "暂无会话，新建任务开始",
+  "emptyNoMatch": "没有匹配的任务",
+  "archivedHeader": "已归档",
+  "archivedLoading": "加载中…",
+  "archivedEmpty": "暂无归档会话",
+  "settings": "设置",
+  "ctxLocate": "跳转到所在标签页",
+  "ctxNewTab": "在新标签页打开",
+  "ctxArchive": "归档",
+  "deleteConfirmTitle": "删除归档会话",
+  "deleteConfirmMessage": "确定删除「{{title}}」？删除后不可恢复。",
+  "deleteConfirmOk": "删除"
+}

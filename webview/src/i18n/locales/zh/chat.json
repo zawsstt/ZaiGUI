@@ -12,6 +12,8 @@
     "browser": "浏览器（展开/收起）",
     "searchSession": "搜索会话",
     "history": "历史记录",
+    "showSidebar": "展开侧栏",
+    "hideSidebar": "收起侧栏",
     "settings": "设置",
     "sessionTitleAria": "会话标题",
     "saveTitleAria": "保存标题",

@@ -12,6 +12,8 @@
     "browser": "브라우저(펼치기/접기)",
     "searchSession": "대화 검색",
     "history": "기록",
+    "showSidebar": "사이드바 표시",
+    "hideSidebar": "사이드바 숨기기",
     "settings": "설정",
     "sessionTitleAria": "세션 제목",
     "saveTitleAria": "제목 저장",

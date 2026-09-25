@@ -135,5 +135,9 @@
       "mcpTools": "MCP ツール",
       "other": "その他"
     }
+  },
+  "tabs": {
+    "appUsage": "アプリ利用量",
+    "codingPlan": "個人プラン"
   }
 }

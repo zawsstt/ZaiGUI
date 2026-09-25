@@ -6,6 +6,17 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.0.4] - 2026-09-26
+
+中文:
+### 重构（使用统计页对齐官方双 tab）
+- **页头双 tab**（官方 SettingsUsageProviderTabs）：「应用用量 / 个人套餐」SegmentPill 切换——应用用量=活跃度五格+Token 活动热力图+用量趋势；个人套餐=剩余额度卡+凭证提示
+- 热力图移除「较少→较多」图例（官方当前源码已不渲染，词条在但无组件引用）
+English:
+### Restyle (usage stats aligned to official two-tab layout)
+- Header tabs "App usage / Personal plan" (official SegmentPill style) — app usage hosts activity strip, Token heatmap and trends; personal plan hosts quota cards and credential hint
+- Heatmap legend removed (no longer rendered in official source)
+
 ## [2.0.3] - 2026-09-26
 
 中文:

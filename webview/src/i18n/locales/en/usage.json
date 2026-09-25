@@ -136,5 +136,9 @@
       "mcpTools": "MCP tools",
       "other": "Other"
     }
+  },
+  "tabs": {
+    "appUsage": "App usage",
+    "codingPlan": "Personal plan"
   }
 }

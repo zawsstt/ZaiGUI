@@ -148,8 +148,10 @@ describe('UsageView 官方同构布局', () => {
     expect(container.querySelector('.usage-view__quota-pill')).toBeNull()
   })
 
-  it('官方横排额度三卡：官方标题文案 + 卡内结构 + 进度条颜色按卡序 蓝/绿/橙', () => {
+  it('官方横排额度三卡：官方标题文案 + 卡内结构 + 进度条颜色按卡序 蓝/绿/橙', async () => {
     const { container } = renderView({ appUsage: appUsageFixture(UP_VOLUME), quota: quotaFixture })
+    // 2.0.4 起额度卡在「个人套餐」tab（官方 SettingsUsageProviderTabs 双 tab）
+    fireEvent.click(await screen.findByRole('tab', { name: '个人套餐' }))
     const cards = container.querySelectorAll('.quota-card')
     expect(cards).toHaveLength(3)
     // 官方标题：5 小时剩余 / 每周剩余 / 工具调用
@@ -193,8 +195,8 @@ describe('UsageView 官方同构布局', () => {
 
   it('Token 活动热力图：52 周×7 天格网 + 月份标签行 + 每日/每周/累计三档', () => {
     const { container } = renderView({ appUsage: appUsageFixture(UP_VOLUME) })
-    // daily 档：52*7=364 格 + 图例 5 格
-    expect(container.querySelectorAll('.usage-view__heat-cell')).toHaveLength(364 + 5)
+    // daily 档：52*7=364 格（2.0.4 起图例按官方当前源码移除）
+    expect(container.querySelectorAll('.usage-view__heat-cell')).toHaveLength(364)
     // 月份标签行：≥12 组（52 周跨 13 个月，最多显示最近 12 个）
     const months = container.querySelectorAll('.usage-view__heat-month')
     expect(months.length).toBeGreaterThanOrEqual(12)
@@ -206,12 +208,10 @@ describe('UsageView 官方同构布局', () => {
     expect(cellWithTitle!.getAttribute('title')).toContain('tokens')
     // 累计档：格数不变，整列 tooltip 为官方「截至 {date} 当周累计」
     fireEvent.click(screen.getByText('累计'))
-    expect(container.querySelectorAll('.usage-view__heat-cell')).toHaveLength(364 + 5)
+    expect(container.querySelectorAll('.usage-view__heat-cell')).toHaveLength(364)
     const col = container.querySelector('.usage-view__heat-col') as HTMLElement
     expect(col.getAttribute('title')).toContain('当周累计')
-    // 少→多图例文案
-    expect(screen.getByText('较少')).toBeTruthy()
-    expect(screen.getByText('较多')).toBeTruthy()
+
   })
 
   it('用量趋势：默认近 7 日 + 3 张统计卡（Token 消耗总量 ▲37% / 日均 / 活跃天数）', () => {

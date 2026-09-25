@@ -422,19 +422,13 @@ function TokenHeatmap({ dayTotals }: { dayTotals: Map<string, number> }) {
         className="usage-view__heat-months"
         style={{ gridTemplateColumns: `repeat(${HEATMAP_DISPLAY_WEEK_COUNT}, minmax(0, 1fr))` }}
       >
-        {monthLabels.map((l) => (
-          <span key={l.key} className="usage-view__heat-month" style={{ gridColumn: `span ${l.span}` }}>
-            {l.label}
-          </span>
-        ))}
+      {monthLabels.map((l) => (
+        <span key={l.key} className="usage-view__heat-month" style={{ gridColumn: `span ${l.span}` }}>
+          {l.label}
+        </span>
+      ))}
       </div>
-      <div className="usage-view__heat-legend">
-        <span>{t('usage.heat.less')}</span>
-        {[0, 1, 2, 3, 4].map((lv) => (
-          <span key={lv} className={cx('usage-view__heat-cell', 'is-swatch', lv > 0 && `l${lv}`)} />
-        ))}
-        <span>{t('usage.heat.more')}</span>
-      </div>
+      {/* 官方当前源码不再渲染「较少→较多」图例（词条在、无组件引用），2.0.4 对齐移除 */}
     </div>
   )
 }
@@ -768,11 +762,23 @@ export function UsageView() {
     [appUsage, dayTotals],
   )
 
+  // 官方页头双 tab（SettingsUsageProviderTabs）：应用用量 / 个人套餐（SegmentPill 形态）
+  const [usageTab, setUsageTab] = useState<'app' | 'plan'>('app')
+
   return (
     <div className="usage-view">
-      {/* 页头：标题 + 剩余额度胶囊 + 最近刷新时间/刷新 */}
+      {/* 页头：标题 + 官方双 tab + 剩余额度胶囊 + 最近刷新时间/刷新 */}
       <div className="usage-view__header">
         <h2 className="usage-view__page-title">{t('usage.header.title')}</h2>
+        <Segmented
+          value={usageTab}
+          onChange={setUsageTab}
+          aria-label={t('usage.header.title')}
+          options={[
+            { key: 'app', label: t('usage.tabs.appUsage') },
+            { key: 'plan', label: t('usage.tabs.codingPlan') },
+          ]}
+        />
         <span className="usage-view__header-spacer" />
         <QuotaPill />
         {quotaFetchedAt > 0 && (
@@ -794,47 +800,51 @@ export function UsageView() {
         </button>
       </div>
 
-      {/* 剩余额度（官方 quotaTitle section）：三额度卡横排 */}
-      <section className="usage-view__section">
-        <div className="usage-view__section-head">
-          <h3 className="usage-view__section-title">
-            {quota?.level ? t('usage.quota.titleWithPlan', { level: quota.level }) : t('usage.quota.title')}
-          </h3>
-        </div>
-        {/* 查询凭证提示：回退链可能落到非订阅渠道（API Key 渠道/第三方），数据口径不同需区分 */}
-        {usageProvider && (
-          <div
-            className={cx(
-              'usage-view__cred-hint',
-              !SUBSCRIPTION_PROVIDERS.has(usageProvider.id) && 'is-foreign',
-            )}
-          >
-            {SUBSCRIPTION_PROVIDERS.has(usageProvider.id)
-              ? t('usage.plan.credHint', { name: usageProvider.name })
-              : t('usage.plan.credForeign', { name: usageProvider.name })}
+      {usageTab === 'plan' ? (
+        /* ===== 个人套餐 tab（官方 CodingPlanUsagePanel 数据面）===== */
+        <section className="usage-view__section">
+          <div className="usage-view__section-head">
+            <h3 className="usage-view__section-title">
+              {quota?.level ? t('usage.quota.titleWithPlan', { level: quota.level }) : t('usage.quota.title')}
+            </h3>
           </div>
-        )}
-        {quotaLoading && !quota ? (
-          <div className="usage-view__loading">{t('usage.quota.loading')}</div>
-        ) : quota?.limits?.length ? (
-          <QuotaCards limits={quota.limits} />
-        ) : (
-          <div className="usage-view__empty">{t('usage.quota.empty')}</div>
-        )}
-      </section>
-
-      {appUsageError ? <div className="usage-view__error">{appUsageError}</div> : null}
-
-      {/* 活跃度：统计行（官方 activitySummary 优先）+ 热力图（官方 series 优先）+ 用量趋势（按日数据未到时占位，不造假） */}
-      {appUsage ? (
+          {/* 查询凭证提示：回退链可能落到非订阅渠道（API Key 渠道/第三方），数据口径不同需区分 */}
+          {usageProvider && (
+            <div
+              className={cx(
+                'usage-view__cred-hint',
+                !SUBSCRIPTION_PROVIDERS.has(usageProvider.id) && 'is-foreign',
+              )}
+            >
+              {SUBSCRIPTION_PROVIDERS.has(usageProvider.id)
+                ? t('usage.plan.credHint', { name: usageProvider.name })
+                : t('usage.plan.credForeign', { name: usageProvider.name })}
+            </div>
+          )}
+          {quotaLoading && !quota ? (
+            <div className="usage-view__loading">{t('usage.quota.loading')}</div>
+          ) : quota?.limits?.length ? (
+            <QuotaCards limits={quota.limits} />
+          ) : (
+            <div className="usage-view__empty">{t('usage.quota.empty')}</div>
+          )}
+        </section>
+      ) : (
         <>
-          <ActivitySection dayTotals={activityTotals} summary={appUsage.activitySummary} />
-          <TokenHeatmap dayTotals={activityTotals} />
-          <TrendsSection dayTotals={dayTotals} />
+          {appUsageError ? <div className="usage-view__error">{appUsageError}</div> : null}
+
+          {/* 应用用量 tab：活跃度五格 + 热力图 + 趋势（按日数据未到时占位，不造假） */}
+          {appUsage ? (
+            <>
+              <ActivitySection dayTotals={activityTotals} summary={appUsage.activitySummary} />
+              <TokenHeatmap dayTotals={activityTotals} />
+              <TrendsSection dayTotals={dayTotals} />
+            </>
+          ) : !appUsageError ? (
+            <div className="usage-view__loading">{t('usage.quota.loading')}</div>
+          ) : null}
         </>
-      ) : !appUsageError ? (
-        <div className="usage-view__loading">{t('usage.quota.loading')}</div>
-      ) : null}
+      )}
     </div>
   )
 }

@@ -136,9 +136,9 @@ describe('分叉入口（assistant 回复 footer）', () => {
     expect(r.container.querySelector('.msg__footer-fork')).toBeNull()
   })
 
-  it('user 消息无分叉按钮（入口不在用户消息上）', () => {
+  it('user 消息有分叉按钮（M4 官方四动作：hover 操作条上的分支动作）', () => {
     const r = render(<MessageBubble message={danglingUser} editable />)
-    expect(r.container.querySelector('.codicon-git-branch')).toBeNull()
+    expect(r.container.querySelector('.codicon-git-branch')).not.toBeNull()
   })
 
   it('forkSupported=false（老 CLI 无 v4 面）隐藏分叉入口', () => {

@@ -82,7 +82,8 @@
     "viewSubagentDetail": "點選檢視子代理執行過程",
     "openInEditor": "在編輯器開啟：{{path}}",
     "viewDiff": "檢視編輯前後對比",
-    "diffTitle": "編輯對比：{{name}}"
+    "diffTitle": "編輯對比：{{name}}",
+    "openTerminal": "開啟終端機"
   },
   "envBanner": {
     "title": "執行環境設定異常，外掛暫不可用",

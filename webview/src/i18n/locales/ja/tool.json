@@ -68,7 +68,8 @@
   "fileGroup": {
     "read": "ファイル一括読み取り",
     "edit": "ファイル一括編集",
-    "search": "一括検索"
+    "search": "一括検索",
+    "changedFiles": "{{count}} 個のファイルを変更"
   },
   "subagent": {
     "task": "サブエージェントタスク",

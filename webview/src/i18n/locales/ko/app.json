@@ -82,7 +82,8 @@
     "viewSubagentDetail": "클릭하여 서브에이전트 실행 과정 보기",
     "openInEditor": "에디터에서 열기: {{path}}",
     "viewDiff": "편집 전후 비교 보기",
-    "diffTitle": "편집 비교: {{name}}"
+    "diffTitle": "편집 비교: {{name}}",
+    "openTerminal": "터미널 열기"
   },
   "envBanner": {
     "title": "실행 환경에 문제가 있어 플러그인을 사용할 수 없습니다",

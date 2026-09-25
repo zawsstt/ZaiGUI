@@ -82,7 +82,8 @@
     "viewSubagentDetail": "点击查看子代理执行过程",
     "openInEditor": "在编辑器打开：{{path}}",
     "viewDiff": "查看编辑前后对比",
-    "diffTitle": "编辑对比：{{name}}"
+    "diffTitle": "编辑对比：{{name}}",
+    "openTerminal": "打开终端"
   },
   "envBanner": {
     "title": "运行环境配置异常，插件暂不可用",

@@ -68,7 +68,8 @@
   "fileGroup": {
     "read": "파일 일괄 읽기",
     "edit": "파일 일괄 편집",
-    "search": "일괄 검색"
+    "search": "일괄 검색",
+    "changedFiles": "파일 {{count}}개 변경됨"
   },
   "subagent": {
     "task": "서브에이전트 작업",

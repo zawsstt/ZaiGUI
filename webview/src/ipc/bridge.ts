@@ -2044,6 +2044,8 @@ flowchart LR
       }
     case 'revealInFileManager':
       return { op: 'revealedInFileManager' }
+    case 'openTerminal':
+      return { op: 'terminalOpened' }
     case 'setMemoryEnabled':
       return { op: 'memoryEnabledChanged', enabled: req.enabled }
     case 'listSkills':

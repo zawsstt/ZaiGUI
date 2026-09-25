@@ -62,13 +62,13 @@ function renderUser(msg: ZCodeMessage, editable: boolean) {
 }
 
 describe('用户消息操作区', () => {
-  it('所有 user 消息有复制按钮，编辑按钮仅 editable 消息有，无分叉按钮', () => {
+  it('所有 user 消息有复制+分叉按钮，编辑按钮仅 editable 消息有（M4 官方四动作形态）', () => {
     const r1 = renderUser(u1, false)
-    expect(r1.container.querySelectorAll('.msg__action-btn').length).toBe(1) // 仅复制
-    expect(r1.container.querySelector('.codicon-git-branch')).toBeNull() // 分叉入口在 assistant 回复 footer
+    expect(r1.container.querySelectorAll('.msg__action-btn').length).toBe(2) // 复制 + 分支
+    expect(r1.container.querySelector('.codicon-git-branch')).not.toBeNull() // M4：用户消息 hover 分支动作（官方 Hero 形态）
     cleanup()
     const r2 = renderUser(u2, true)
-    expect(r2.container.querySelectorAll('.msg__action-btn').length).toBe(2) // 复制 + 编辑
+    expect(r2.container.querySelectorAll('.msg__action-btn').length).toBe(3) // 复制 + 编辑 + 分支
     expect(r2.container.querySelector('.codicon-edit')).not.toBeNull()
   })
 

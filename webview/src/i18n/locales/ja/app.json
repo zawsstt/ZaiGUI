@@ -82,7 +82,8 @@
     "viewSubagentDetail": "クリックしてサブエージェントの実行過程を表示",
     "openInEditor": "エディターで開く：{{path}}",
     "viewDiff": "編集前後の差分を表示",
-    "diffTitle": "編集差分：{{name}}"
+    "diffTitle": "編集差分：{{name}}",
+    "openTerminal": "ターミナルを開く"
   },
   "envBanner": {
     "title": "実行環境に問題があり、プラグインを利用できません",

@@ -375,7 +375,6 @@ export default function App() {
         searchOpen={searchOpen}
         onSearchClose={() => setSearchOpen(false)}
       />
-      <StatusPanel />
       <InputBox
         onSend={(text, _filePaths, attachments) => sendMessage(text, attachments)}
         isStreaming={streaming}
@@ -385,6 +384,8 @@ export default function App() {
         onOpenAgentSettings={() => openSettings('agents')}
         onOpenModelSettings={() => openSettings('models')}
       />
+      {/* 底部状态条（官方纵向序：会话区 → 输入区 → 底部面板；M4 起承担终端/统计/Changes 摘要） */}
+      <StatusPanel />
 
       {/* 新建会话二次确认 */}
       {confirmNewSession && (

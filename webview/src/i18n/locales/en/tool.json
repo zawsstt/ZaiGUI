@@ -81,7 +81,8 @@
   "fileGroup": {
     "read": "Batch file reads",
     "edit": "Batch file edits",
-    "search": "Batch searches"
+    "search": "Batch searches",
+    "changedFiles": "{{count}} files changed"
   },
   "subagent": {
     "task": "Subagent Task",

@@ -103,19 +103,20 @@ export const MessageBubble = memo(function MessageBubble({ message, streaming, a
       typeof info.scheduledFireAt === 'number'
         ? (info.scheduledFireAt as number)
         : firedHistory.find((f) => f.sessionId === info.sessionID && f.text === userText)?.fireAt
-    return (
-      <UserBubble
-        text={userText}
-        imageParts={collectImageParts(parts)}
-        time={time}
-        anchorAttr={anchorAttr}
-        searchActive={searchActive}
-        scheduledFireAt={firedAt}
-        steered={isSteered}
-        messageId={info.id}
-        editable={editable}
-      />
-    )
+  return (
+    <UserBubble
+      text={userText}
+      imageParts={collectImageParts(parts)}
+      time={time}
+      anchorAttr={anchorAttr}
+      searchActive={searchActive}
+      scheduledFireAt={firedAt}
+      steered={isSteered}
+      messageId={info.id}
+      editable={editable}
+      onFork={() => useStore.getState().forkFromMessage(info.sessionID, info.id)}
+    />
+  )
   }
   return <AssistantBubble message={message} time={time} streaming={streaming} searchActive={searchActive} />
 })
@@ -140,6 +141,7 @@ function UserBubble({
   steered,
   messageId,
   editable,
+  onFork,
 }: {
   text: string
   imageParts: Array<ImagePart | FilePart>
@@ -154,6 +156,8 @@ function UserBubble({
   messageId?: string
   /** 最后一轮可编辑消息（官方 Edit History：仅最后一轮用户消息可编辑）*/
   editable?: boolean
+  /** 分支（官方用户消息 hover 四动作之一：编辑/复制/分支）；流式/编辑重发期 store 内自守卫 */
+  onFork?: () => void
 }) {
   const { t } = useTranslation()
   const [showFull, setShowFull] = useState(false)
@@ -287,6 +291,17 @@ function UserBubble({
             aria-label={t('chat.message.edit')}
           >
             <span className="codicon codicon-edit" />
+          </button>
+        )}
+        {onFork && (
+          <button
+            type="button"
+            className="msg__action-btn"
+            onClick={onFork}
+            title={t('chat.message.fork')}
+            aria-label={t('chat.message.fork')}
+          >
+            <span className="codicon codicon-git-branch" />
           </button>
         )}
       </div>

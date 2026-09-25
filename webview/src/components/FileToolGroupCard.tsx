@@ -197,7 +197,12 @@ export function FileToolGroupCard({ kind, parts, softenError }: {
         <span className="tool-card__icon bash-group__icon">
           <span className={`codicon ${meta.icon}`} />
         </span>
-        <span className="bash-group__title">{t(meta.titleKey)} ({count})</span>
+        {/* edit 组走官方变更摘要句式（Hero:「3 个文件已更改 +734 −7」）；read/search 维持计数式 */}
+        <span className="bash-group__title">
+          {kind === 'edit'
+            ? t('tool.fileGroup.changedFiles', { count })
+            : `${t(meta.titleKey)} (${count})`}
+        </span>
         {kind === 'edit' && (totalAdditions > 0 || totalDeletions > 0) && (
           <span className="file-group__stats">
             {totalAdditions > 0 && <span className="file-group__add">+{totalAdditions}</span>}

@@ -156,6 +156,15 @@ export function StatusPanel() {
             </span>
           )}
         </div>
+
+        {/* 终端入口（官方底部面板的「混合」决策落点：点击唤起 IDE 原生终端工具窗） */}
+        <div
+          className="status-panel-tab status-panel-terminal"
+          title={t('app.status.openTerminal')}
+          onClick={() => sendToJava({ op: 'openTerminal' })}
+        >
+          <span className="codicon codicon-terminal" />
+        </div>
       </div>
 
       {/* 详情 popover —— portal 到 body + fixed 定位，避免被父级 overflow:hidden 裁剪 */}

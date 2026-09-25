@@ -82,7 +82,8 @@
     "viewSubagentDetail": "Click to view subagent execution details",
     "openInEditor": "Open in editor: {{path}}",
     "viewDiff": "View diff before and after edits",
-    "diffTitle": "Edit diff: {{name}}"
+    "diffTitle": "Edit diff: {{name}}",
+    "openTerminal": "Open terminal"
   },
   "envBanner": {
     "title": "Runtime environment issue — plugin unavailable",

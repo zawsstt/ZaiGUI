@@ -68,7 +68,8 @@
   "fileGroup": {
     "read": "批次讀取檔案",
     "edit": "批次編輯檔案",
-    "search": "批次搜尋"
+    "search": "批次搜尋",
+    "changedFiles": "已更改 {{count}} 個檔案"
   },
   "subagent": {
     "task": "子代理任務",

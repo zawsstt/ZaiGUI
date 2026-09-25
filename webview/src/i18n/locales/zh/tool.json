@@ -81,7 +81,8 @@
   "fileGroup": {
     "read": "批量读取文件",
     "edit": "批量编辑文件",
-    "search": "批量搜索"
+    "search": "批量搜索",
+    "changedFiles": "已更改 {{count}} 个文件"
   },
   "subagent": {
     "task": "子代理任务",

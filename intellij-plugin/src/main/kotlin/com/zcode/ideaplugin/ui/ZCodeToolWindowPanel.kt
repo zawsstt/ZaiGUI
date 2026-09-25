@@ -858,6 +858,7 @@ if (!window.__ZCODE_LOG_HOOK__) {
                         "listMemoryFiles" -> handleListMemoryFiles(msg)
                         "searchMemoryFiles" -> handleSearchMemoryFiles(msg)
                         "revealInFileManager" -> handleRevealInFileManager(msg)
+                        "openTerminal" -> handleOpenTerminal()
                         "createMemoryFile" -> handleCreateMemoryFile(msg)
                         "setMemoryEnabled" -> handleSetMemoryEnabled(msg)
                         "getProxyConfig" -> handleGetProxyConfig()
@@ -5416,6 +5417,38 @@ if (!window.__ZCODE_LOG_HOOK__) {
         }
         return buildJsonObject {
             put("op", "revealedInFileManager")
+        }
+    }
+
+    /**
+     * op=openTerminal — 打开/激活 IDE 原生终端工具窗（M4 底部状态条「终端」按钮）。
+     * 官方客户端在底部面板内嵌终端；插件形态按「混合」决策联动 IDE 原生视图。
+     * Terminal 插件缺席（极简 IDE）时静默降级，仅记日志。
+     */
+    private fun handleOpenTerminal(): JsonObject {
+        com.intellij.openapi.application.invokeLater {
+            try {
+                val action = com.intellij.openapi.actionSystem.ActionManager.getInstance()
+                    .getAction("ActivateTerminalToolWindow")
+                if (action != null) {
+                    // 空 DataContext 足够：该动作只负责激活终端工具窗；
+                    // ActionUtil.invokeAction 跨 IDE 版本签名稳定，绕开 AnActionEvent 构造差异
+                    com.intellij.openapi.actionSystem.ex.ActionUtil.invokeAction(
+                        action,
+                        com.intellij.openapi.actionSystem.DataContext { null },
+                        com.intellij.openapi.actionSystem.ActionPlaces.UNKNOWN,
+                        null,
+                        null,
+                    )
+                } else {
+                    log.warn("Terminal toolwindow action not found (Terminal plugin disabled?)")
+                }
+            } catch (e: Exception) {
+                log.warn("Open terminal failed: ${e.message}")
+            }
+        }
+        return buildJsonObject {
+            put("op", "terminalOpened")
         }
     }
 

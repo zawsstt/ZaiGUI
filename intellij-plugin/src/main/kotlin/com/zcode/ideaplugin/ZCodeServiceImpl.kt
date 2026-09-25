@@ -292,6 +292,18 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
             // 面板初始化时环境未就绪会抛 EnvCheckException 跳过注册，若不在此补注册，
             // 用户配好环境后 handler 永远缺席（Mac 首启 PATH 探测失败即触发过）
             registerProtocolHandlersLocked(newClient)
+            // 动态工作流灰度门同步（P2 配套）：CLI 端 fail-closed——appRuntimePreferences
+            // 初始 false、判定权在宿主，这里不同步则 CreateWorkflow 等工具面与 /workflow
+            // 展开全部缺席。就绪探测已由 start() awaitReady 保证，此处按官方语义同步
+            // workspace 级结论，只影响之后创建/恢复的 record；旧 CLI 无此方法（-32601）
+            // 降级忽略，与 updateOffPeakToolPolicy 同一 host→CLI 同步模式
+            try {
+                val dwfWorkspace = project.basePath ?: ""
+                newClient.updateDynamicWorkflowPolicy(dwfWorkspace, true)
+                log.info("[dwf] dynamicWorkflowPolicy synced: enabled=true, workspace=$dwfWorkspace")
+            } catch (e: Exception) {
+                log.warn("[dwf] dynamicWorkflowPolicy sync failed, DWF 工具面保持关闭: ${e.message}")
+            }
             // app-server 新进程就绪即补扫自动归档（缺陷BH）：调度器已随项目启动（eager init）
             // 但客户端可能晚起，此处保证「客户端一起来 15s 内必有一轮」，不必等 30min 周期或
             // 归档 tab 打开。扫描内部 isStarted 短路，不会递归拉起新进程；只在新进程构造路径

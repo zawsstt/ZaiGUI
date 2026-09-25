@@ -90,12 +90,12 @@ describe('思考级别选择器', () => {
     })
   })
 
-  it('触发器用内联 ◉ SVG（thought-level-trigger-icon），不再挂分级 codicon', () => {
+  it('触发器用官方脑图标（lucide Brain，thought-level-trigger-icon），不再挂分级 codicon', () => {
     render(<ThoughtLevelSelect />)
     const icon = document.querySelector('.selector-button svg.thought-level-trigger-icon')
     expect(icon).toBeTruthy()
-    // 双圆造型：外环 + 内点（currentColor）
-    expect(icon!.querySelectorAll('circle').length).toBe(2)
+    // 官方 ThoughtLevelCycleControl 同款：lucide brain（2.0.2 起以源码为准替换 ◉ 双圆）
+    expect(icon!.classList.contains('lucide-brain')).toBe(true)
     // 触发器不再使用分级图标（火箭等只在下拉项里）
     expect(document.querySelector('.selector-button .thought-level-icon')).toBeNull()
   })

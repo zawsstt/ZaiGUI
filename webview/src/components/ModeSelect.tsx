@@ -11,19 +11,24 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { HandIcon, ShieldCheckIcon, NotepadTextIcon, ShieldAlertIcon } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import '../styles/input-box.less'
 
 /** 协议 4 模式（value 与服务端一致；label/title 文案经 i18n：input.mode.<value>.label/.title）*/
 const MODES = [{ value: 'build' }, { value: 'edit' }, { value: 'plan' }, { value: 'yolo' }] as const
 
-/** 模式图标（build=对话气泡 / edit=盾牌 / plan=任务清单 / yolo=闪电）*/const MODE_ICONS: Record<string, string> = {
-  build: 'codicon-comment-discussion',
-  edit: 'codicon-shield',
-  plan: 'codicon-tasklist',
-  yolo: 'codicon-zap',
+/** 模式图标（官方 resolveModeOptionIcon：build=Hand / edit=ShieldCheck / plan=NotepadText / yolo=ShieldAlert）*/
+const MODE_ICONS: Record<string, typeof HandIcon> = {
+  build: HandIcon,
+  edit: ShieldCheckIcon,
+  plan: NotepadTextIcon,
+  yolo: ShieldAlertIcon,
 }
-const modeIcon = (v: string) => MODE_ICONS[v] ?? 'codicon-shield'
+const ModeIcon = ({ v }: { v: string }) => {
+  const Icon = MODE_ICONS[v] ?? ShieldCheckIcon
+  return <Icon className="mode-icon" style={{ width: 14, height: 14 }} aria-hidden="true" />
+}
 
 export function ModeSelect() {
   const { t } = useTranslation()
@@ -73,7 +78,7 @@ export function ModeSelect() {
         onClick={() => setOpen((v) => !v)}
         title={activeMode ? t(`input.mode.${activeMode.value}.title`) : t('input.mode.title')}
       >
-        <span className={`codicon ${modeIcon(displayValue)} mode-icon`} />
+        <ModeIcon v={displayValue} />
         <span className="selector-button-text selector-button-text--cjk">{displayLabel}</span>
         <span className="codicon codicon-chevron-down selector-button-chevron" />
       </button>
@@ -90,7 +95,7 @@ export function ModeSelect() {
                 setOpen(false)
               }}
             >
-              <span className={`codicon ${modeIcon(m.value)}`} />
+              <ModeIcon v={m.value} />
               <div className="selector-dropdown-item-main">
                 <span className="selector-dropdown-item-name">{t(`input.mode.${m.value}.label`)}</span>
                 {displayValue === m.value && <span className="codicon codicon-check selector-dropdown-item-check" />}

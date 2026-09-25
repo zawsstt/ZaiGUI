@@ -957,16 +957,18 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: var(--accent); /* 官方橙底 */
+  /* 官方 ConversationComposer L2085：bg-brand + 反色箭头（zai 主题黑白反转，
+     暗色=白底黑箭头、亮色=黑底白箭头），非橙 */
+  background: var(--brand);
   border: none;
   border-radius: 8px;
-  color: #fff;
+  color: var(--brand-foreground);
   cursor: pointer;
   transition: background 0.15s, opacity 0.15s;
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    background: var(--accent-hover);
+    background: color-mix(in srgb, var(--brand) 80%, transparent);
     opacity: 1;
   }
 

@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { BrainIcon } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import '../styles/input-box.less'
 
@@ -44,17 +45,12 @@ const LEVEL_ICONS: Record<string, string> = {
 const levelIcon = (v: string) => LEVEL_ICONS[v] ?? 'codicon-lightbulb'
 
 /**
- * 触发器前缀图标 ◉（官方客户端对齐，style-spec-official §1.2）：外环 r=6 stroke 1.5 +
- * 内点 r=2.5 fill，颜色 currentColor。所有档位恒用此图标；分级图标（灯泡/火箭等）
+ * 触发器前缀图标（官方 ThoughtLevelCycleControl：BrainIcon size-4，style-spec §1.2
+ * 2.0.2 起以源码为准替换旧 ◉ 目标环）。所有档位恒用此图标；分级图标（灯泡/火箭等）
  * 只出现在下拉列表项里。
  */
 function ThoughtTriggerIcon() {
-  return (
-    <svg className="thought-level-trigger-icon" width={13} height={13} viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="8" cy="8" r="2.5" fill="currentColor" />
-    </svg>
-  )
+  return <BrainIcon className="thought-level-trigger-icon" style={{ width: 16, height: 16 }} aria-hidden="true" />
 }
 
 function levelLabel(value: string, t: TFunction): string {

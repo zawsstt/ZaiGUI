@@ -15,5 +15,33 @@
   "ctxArchive": "アーカイブ",
   "deleteConfirmTitle": "アーカイブ済みセッションを削除",
   "deleteConfirmMessage": "「{{title}}」を削除しますか？元に戻せません。",
-  "deleteConfirmOk": "削除"
+  "deleteConfirmOk": "削除",
+  "viewGrouped": "グループ表示",
+  "viewTimeline": "タイムライン表示",
+  "pinned": "固定済み",
+  "ungrouped": "未分類",
+  "groupEmpty": "右クリックでタスクを移動",
+  "newGroup": "新しいグループ",
+  "pin": "固定",
+  "unpin": "固定解除",
+  "ctxAssignGroup": "グループに移動",
+  "ctxUnassign": "グループから外す",
+  "groupEditorTitle": "グループ",
+  "groupNamePlaceholder": "グループ名",
+  "groupRenameOk": "名前変更",
+  "groupCreateOk": "作成",
+  "timeline": {
+    "today": "今日",
+    "week": "過去7日間",
+    "older": "それ以前"
+  },
+  "groupColor": {
+    "gray": "グレー",
+    "red": "レッド",
+    "orange": "オレンジ",
+    "yellow": "イエロー",
+    "green": "グリーン",
+    "blue": "ブルー",
+    "purple": "パープル"
+  }
 }

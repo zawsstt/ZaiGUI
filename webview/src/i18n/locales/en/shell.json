@@ -15,5 +15,33 @@
   "ctxArchive": "Archive",
   "deleteConfirmTitle": "Delete archived session",
   "deleteConfirmMessage": "Delete \"{{title}}\"? This cannot be undone.",
-  "deleteConfirmOk": "Delete"
+  "deleteConfirmOk": "Delete",
+  "viewGrouped": "Grouped view",
+  "viewTimeline": "Timeline view",
+  "pinned": "Pinned",
+  "ungrouped": "Ungrouped",
+  "groupEmpty": "Right-click a task to move it here",
+  "newGroup": "New group",
+  "pin": "Pin",
+  "unpin": "Unpin",
+  "ctxAssignGroup": "Move to group",
+  "ctxUnassign": "Remove from group",
+  "groupEditorTitle": "Group",
+  "groupNamePlaceholder": "Group name",
+  "groupRenameOk": "Rename",
+  "groupCreateOk": "Create",
+  "timeline": {
+    "today": "Today",
+    "week": "Last 7 days",
+    "older": "Older"
+  },
+  "groupColor": {
+    "gray": "Gray",
+    "red": "Red",
+    "orange": "Orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "blue": "Blue",
+    "purple": "Purple"
+  }
 }

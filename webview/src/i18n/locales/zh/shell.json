@@ -15,5 +15,33 @@
   "ctxArchive": "归档",
   "deleteConfirmTitle": "删除归档会话",
   "deleteConfirmMessage": "确定删除「{{title}}」？删除后不可恢复。",
-  "deleteConfirmOk": "删除"
+  "deleteConfirmOk": "删除",
+  "viewGrouped": "分组视图",
+  "viewTimeline": "时间线视图",
+  "pinned": "已固定",
+  "ungrouped": "未分组",
+  "groupEmpty": "拖入或右键移入任务",
+  "newGroup": "新建分组",
+  "pin": "置顶",
+  "unpin": "取消置顶",
+  "ctxAssignGroup": "移入分组",
+  "ctxUnassign": "移出分组",
+  "groupEditorTitle": "分组",
+  "groupNamePlaceholder": "分组名称",
+  "groupRenameOk": "重命名",
+  "groupCreateOk": "创建",
+  "timeline": {
+    "today": "今天",
+    "week": "最近 7 天",
+    "older": "更早"
+  },
+  "groupColor": {
+    "gray": "灰",
+    "red": "红",
+    "orange": "橙",
+    "yellow": "黄",
+    "green": "绿",
+    "blue": "蓝",
+    "purple": "紫"
+  }
 }

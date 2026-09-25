@@ -169,40 +169,38 @@ describe('守卫消息级（diag-fork29 定案：回合中历史轮可分叉）'
   })
 })
 
-describe('历史列表 fork 会话徽标', () => {
-  it('sessionKind=fork 的列表条目渲染分支图标徽标', async () => {
-    const { SessionItem } = await import('@/components/SessionItem')
+describe('任务行 fork/goal 徽标（SessionRow，M3 迁移）', () => {
+  it('sessionKind=fork 的任务行渲染分支图标徽标', async () => {
+    const { SessionRow } = await import('@/components/shell/SessionRow')
     const s = {
       sessionId: 'sess_fork_1', title: 'Fork of 调研', status: 'idle', mode: 'build',
-      workspacePath: 'G:\mock', createdAt: 1, updatedAt: 2, sessionKind: 'fork',
+      workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2, sessionKind: 'fork',
     }
-    const r = render(<SessionItem session={s as never} active={false} onSelect={() => {}} />)
-    const badge = r.container.querySelector('.session-item__fork-badge')
-    expect(badge).not.toBeNull()
-    expect(badge!.classList.contains('codicon-git-branch')).toBe(true)
+    const r = render(<SessionRow session={s as never} active={false} onSelect={() => {}} />)
+    expect(r.container.querySelector('.codicon-git-branch')).not.toBeNull()
   })
 
   it('goalTarget 会话渲染 target 图标徽标（可与 fork 并存）', async () => {
-    const { SessionItem } = await import('@/components/SessionItem')
+    const { SessionRow } = await import('@/components/shell/SessionRow')
     const base = {
       sessionId: 'sess_goal_1', title: '目标会话', status: 'idle', mode: 'build',
-      workspacePath: 'G:\mock', createdAt: 1, updatedAt: 2,
+      workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2,
     }
-    const g = render(<SessionItem session={{ ...base, goalTarget: true } as never} active={false} onSelect={() => {}} />)
-    const gb = g.container.querySelector('.session-item__fork-badge.codicon-target')
-    expect(gb).not.toBeNull()
-    const fg = render(<SessionItem session={{ ...base, sessionKind: 'fork', goalTarget: true } as never} active={false} onSelect={() => {}} />)
+    const g = render(<SessionRow session={{ ...base, goalTarget: true } as never} active={false} onSelect={() => {}} />)
+    expect(g.container.querySelector('.codicon-target')).not.toBeNull()
+    const fg = render(<SessionRow session={{ ...base, sessionKind: 'fork', goalTarget: true } as never} active={false} onSelect={() => {}} />)
     expect(fg.container.querySelector('.codicon-git-branch')).not.toBeNull()
     expect(fg.container.querySelector('.codicon-target')).not.toBeNull()
   })
 
   it('普通会话（无 sessionKind）不渲染徽标', async () => {
-    const { SessionItem } = await import('@/components/SessionItem')
+    const { SessionRow } = await import('@/components/shell/SessionRow')
     const s = {
       sessionId: 'sess_normal', title: '普通会话', status: 'idle', mode: 'build',
-      workspacePath: 'G:\mock', createdAt: 1, updatedAt: 2,
+      workspacePath: 'G:\\mock', createdAt: 1, updatedAt: 2,
     }
-    const r = render(<SessionItem session={s as never} active={false} onSelect={() => {}} />)
-    expect(r.container.querySelector('.session-item__fork-badge')).toBeNull()
+    const r = render(<SessionRow session={s as never} active={false} onSelect={() => {}} />)
+    expect(r.container.querySelector('.codicon-git-branch')).toBeNull()
+    expect(r.container.querySelector('.codicon-target')).toBeNull()
   })
 })

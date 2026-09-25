@@ -15,5 +15,33 @@
   "ctxArchive": "封存",
   "deleteConfirmTitle": "刪除封存會話",
   "deleteConfirmMessage": "確定刪除「{{title}}」？刪除後無法復原。",
-  "deleteConfirmOk": "刪除"
+  "deleteConfirmOk": "刪除",
+  "viewGrouped": "分組檢視",
+  "viewTimeline": "時間軸檢視",
+  "pinned": "已釘選",
+  "ungrouped": "未分組",
+  "groupEmpty": "右鍵任務移入此處",
+  "newGroup": "新建分組",
+  "pin": "釘選",
+  "unpin": "取消釘選",
+  "ctxAssignGroup": "移入分組",
+  "ctxUnassign": "移出分組",
+  "groupEditorTitle": "分組",
+  "groupNamePlaceholder": "分組名稱",
+  "groupRenameOk": "重新命名",
+  "groupCreateOk": "建立",
+  "timeline": {
+    "today": "今天",
+    "week": "最近 7 天",
+    "older": "更早"
+  },
+  "groupColor": {
+    "gray": "灰",
+    "red": "紅",
+    "orange": "橙",
+    "yellow": "黃",
+    "green": "綠",
+    "blue": "藍",
+    "purple": "紫"
+  }
 }

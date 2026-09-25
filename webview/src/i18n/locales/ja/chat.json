@@ -123,7 +123,15 @@
   },
   "welcome": {
     "version": "ZaiGUI バージョン",
-    "sendMsg": "ZCode にメッセージを送信"
+    "sendMsg": "ZCode にメッセージを送信",
+    "greeting": {
+      "morningEarly": "おはようございます、新しい一日の始まりです",
+      "morning": "おはようございます、お手伝いできることはありますか",
+      "noon": "こんにちは、ちょっと休憩しませんか",
+      "afternoon": "こんにちは、この先は私にお任せください",
+      "evening": "お疲れさまです、今日も一日お世話になりました",
+      "lateNight": "夜も深いです、体に気をつけてください"
+    }
   },
   "compaction": {
     "compressing": "コンテキストを圧縮中…（AI がこれまでの会話を要約しています）",

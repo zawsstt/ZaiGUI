@@ -16,8 +16,8 @@
   "deleteConfirmTitle": "アーカイブ済みセッションを削除",
   "deleteConfirmMessage": "「{{title}}」を削除しますか？元に戻せません。",
   "deleteConfirmOk": "削除",
-  "viewGrouped": "グループ表示",
-  "viewTimeline": "タイムライン表示",
+  "viewGrouped": "グループ",
+  "viewTimeline": "タイムライン",
   "pinned": "固定済み",
   "ungrouped": "未分類",
   "groupEmpty": "右クリックでタスクを移動",
@@ -49,5 +49,8 @@
     "workflows": "ワークフロー",
     "tasks": "バックグラウンドタスク",
     "close": "パネルを閉じる"
-  }
+  },
+  "search": "検索",
+  "automations": "オートメーション",
+  "pluginsMarket": "プラグイン"
 }

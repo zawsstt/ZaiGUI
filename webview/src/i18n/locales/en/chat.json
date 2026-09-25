@@ -123,7 +123,15 @@
   },
   "welcome": {
     "version": "ZaiGUI version",
-    "sendMsg": "Send a message to ZCode"
+    "sendMsg": "Send a message to ZCode",
+    "greeting": {
+      "morningEarly": "Good morning — a new day begins",
+      "morning": "Good morning — anything I can help with?",
+      "noon": "Good afternoon — taking a break?",
+      "afternoon": "Good afternoon — leave the rest to me",
+      "evening": "Good evening — thanks for the hard work today",
+      "lateNight": "It's late — take care of yourself"
+    }
   },
   "compaction": {
     "compressing": "Compacting context… (AI is summarizing earlier conversation, no output meanwhile)",

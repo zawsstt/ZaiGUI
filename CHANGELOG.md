@@ -6,6 +6,34 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.0.3] - 2026-09-26
+
+中文:
+### 重构（官方源码级逐页对齐·第二批）
+- **侧栏官方结构**：顶部动作区四行（新建任务/搜索/自动化/插件市场，官方 h-8 行形态）；任务工具条胶囊切换（分组/时间线，官方 rounded-full bg-surface 形态）+ 右侧新建分组/归档图标；footer 对齐官方（账号钮 + 齿轮）
+- **设置页官方三组导航**：基础设置/Agent 能力/数据与统计（另设「插件扩展」组并明示非官方），图标对齐官方 lucide（Settings2/Package/Globe2/Brain/Bot/Blocks/Cable/WandSparkles/AlarmClock/Anchor/BarChart3），自动化带官方 sky-500 Beta 徽章；分区更名（模型设置/MCP 服务器/钩子）
+- **空态问候官方化**：六档时段问候（官方源码词条原文）+ 静态文本（移除自创打字机动效）+ 字号 clamp(20px,4vw,30px)，每分钟自动跨档刷新
+- 侧栏「自动化/插件市场」动作行直达设置对应分区
+
+English:
+### Restyle (official source-level page alignment, batch 2)
+- **Sidebar official structure**: four top action rows (New task/Search/Automations/Plugins); task toolbar pill toggle (Grouped/Timeline) with new-group & archive icons; official footer with account button and gear
+- **Settings official 3-group navigation** (Basics / Agent capabilities / Data & stats, plus an explicitly-marked plugin-extras group), official lucide icons, sky-500 Beta badge on Automations; sections renamed (Models / MCP Servers / Hooks)
+- **Empty-state greeting**: six time-of-day greetings from official copy, static text (typewriter removed), clamp(20px,4vw,30px) sizing with per-minute bucket refresh
+- Sidebar Automations/Plugins rows deep-link into their settings sections
+
+## [2.0.2] - 2026-09-26
+
+中文:
+### 修复（像素级对齐·第一批）
+- **发送钮改官方 brand 底色**（zai 主题黑白反转：暗色白底黑箭头，替代错误的橙色）；模式图标换官方同款 lucide（手/盾/计划/警盾），文案对齐「变更前确认/完全访问」；思考档触发器换官方脑图标
+- **官方五界面规格书**落盘（docs/official-spec-five-surfaces.md，类名/词条/图标级蓝图）；全设置分区规格书落盘（docs/official-spec-settings-all.md，16 区）
+
+English:
+### Fixed (pixel-alignment batch 1)
+- Send button switched to official brand colors (inverted in zai dark theme); mode icons/copy aligned to official; thought-level trigger switched to the official brain icon
+- Official spec blueprints saved to docs (five surfaces + all settings sections)
+
 ## [2.0.1] - 2026-09-26
 
 中文:

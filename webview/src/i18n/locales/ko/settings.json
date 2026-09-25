@@ -3,17 +3,17 @@
   "backToChat": "채팅으로 돌아가기",
   "tabs": {
     "basic": "일반",
-    "models": "모델",
+    "models": "모델 설정",
     "usage": "사용 통계",
     "memory": "메모리",
     "skills": "스킬",
     "agents": "서브 에이전트",
-    "mcp": "MCP",
+    "mcp": "MCP 서버",
     "browser": "브라우저",
     "other": "기타 설정",
     "advanced": "고급 설정",
     "market": "플러그인",
-    "hooks": "Hooks",
+    "hooks": "훅",
     "offpeak": "자동화",
     "workflows": "워크플로"
   },
@@ -358,5 +358,11 @@
       "project": "프로젝트",
       "global": "전역"
     }
+  },
+  "groups": {
+    "basics": "기본 설정",
+    "agentCapabilities": "Agent 기능",
+    "dataAndStats": "데이터 및 통계",
+    "pluginExtras": "플러그인 확장"
   }
 }

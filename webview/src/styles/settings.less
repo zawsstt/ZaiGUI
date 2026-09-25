@@ -66,15 +66,29 @@
 
   /* 左侧窄边栏：纯图标，hover CSS tooltip 从右侧弹出文字（对齐 cc-gui collapsed 态）*/
   &__sidebar {
-    width: 168px; /* M6：官方 SettingsPage 命名文本导航（原 48px 图标窄栏） */
+    width: 232px; /* 官方 lg:grid-cols-[268px]，工具窗形态取 232 适配窄栏 */
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 8px 0;
+    gap: 12px;
+    padding: 12px 8px;
     background: var(--bg-secondary);
     border-right: 1px solid var(--border-primary);
     overflow-y: auto;
+  }
+
+  /* 官方分组标题：px-2.5 pb-1 text-ui-sm font-medium text-foreground-subtlest */
+  &__nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__nav-group-title {
+    padding: 0 10px 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
   }
 
   &__nav-item {
@@ -82,19 +96,20 @@
     align-items: center;
     gap: 8px;
     width: auto;
-    height: 30px;
-    margin: 0 8px;
-    padding: 0 8px;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
     border: none;
-    border-radius: 6px;
+    border-radius: 12px; /* 官方 rounded-xl */
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text-tertiary);
     font-size: 13px;
     cursor: pointer;
     position: relative;
 
-    .codicon {
-      font-size: 13px;
+    .settings-view__nav-icon {
+      width: 16px;
+      height: 16px;
       flex-shrink: 0;
     }
 
@@ -102,6 +117,18 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .settings-view__nav-beta {
+      margin-left: auto;
+      flex-shrink: 0;
+      border: 1px solid #0ea5e9; /* 官方 sky-500 */
+      border-radius: 999px;
+      padding: 0 6px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #0ea5e9;
+      line-height: 14px;
     }
 
     &:hover {

@@ -8,7 +8,7 @@
     "memory": "Memory",
     "skills": "Skills",
     "agents": "Subagents",
-    "mcp": "MCP",
+    "mcp": "MCP Servers",
     "browser": "Browser",
     "other": "Other",
     "advanced": "Advanced",
@@ -358,5 +358,11 @@
       "project": "Project",
       "global": "Global"
     }
+  },
+  "groups": {
+    "basics": "Basics",
+    "agentCapabilities": "Agent capabilities",
+    "dataAndStats": "Data & stats",
+    "pluginExtras": "Plugin extras"
   }
 }

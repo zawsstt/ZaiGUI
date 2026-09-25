@@ -564,7 +564,7 @@ interface StoreState {
   /** envSave 请求进行中（设置页环境 tab 保存按钮禁用/转圈）*/
   envSaving: boolean
   /** EnvBanner「去设置」的跳转意图：App 切 settings 视图同时置位，BasicSettingsView 消费后清除 */
-  pendingSettingsSection: 'env' | 'agents' | 'models' | null
+  pendingSettingsSection: 'env' | 'agents' | 'models' | 'offpeak' | 'market' | null
 
   // 网络代理（与 ZCode 客户端共享 ~/.zcode/v2/setting.json，issue #12）
   /** null = 尚未拉取（进设置页环境 tab 时拉取）；restartPending=app-server 在跑、保存后需重启吃到新代理 */
@@ -1347,7 +1347,7 @@ interface StoreState {
   /** 清除驻留水位提醒（toast 自动消失/手动关闭）*/
   clearResidentPoolNotice: () => void
   /** 设置 EnvBanner「去设置」的跳转意图（BasicSettingsView 消费后清除）*/
-  setPendingSettingsSection: (section: 'env' | 'agents' | 'models' | null) => void
+  setPendingSettingsSection: (section: 'env' | 'agents' | 'models' | 'offpeak' | 'market' | null) => void
   /** 检测运行环境三件套（init 时 / 提醒条「重新检测」触发）*/
   checkEnv: () => void
   /**

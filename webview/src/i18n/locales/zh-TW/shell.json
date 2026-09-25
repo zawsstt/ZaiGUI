@@ -16,8 +16,8 @@
   "deleteConfirmTitle": "刪除封存會話",
   "deleteConfirmMessage": "確定刪除「{{title}}」？刪除後無法復原。",
   "deleteConfirmOk": "刪除",
-  "viewGrouped": "分組檢視",
-  "viewTimeline": "時間軸檢視",
+  "viewGrouped": "分組",
+  "viewTimeline": "時間軸",
   "pinned": "已釘選",
   "ungrouped": "未分組",
   "groupEmpty": "右鍵任務移入此處",
@@ -49,5 +49,8 @@
     "workflows": "工作流",
     "tasks": "背景任務",
     "close": "關閉面板"
-  }
+  },
+  "search": "搜尋",
+  "automations": "自動化",
+  "pluginsMarket": "外掛"
 }

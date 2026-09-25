@@ -16,8 +16,8 @@
   "deleteConfirmTitle": "删除归档会话",
   "deleteConfirmMessage": "确定删除「{{title}}」？删除后不可恢复。",
   "deleteConfirmOk": "删除",
-  "viewGrouped": "分组视图",
-  "viewTimeline": "时间线视图",
+  "viewGrouped": "分组",
+  "viewTimeline": "时间线",
   "pinned": "已固定",
   "ungrouped": "未分组",
   "groupEmpty": "拖入或右键移入任务",
@@ -49,5 +49,8 @@
     "workflows": "工作流",
     "tasks": "后台任务",
     "close": "关闭面板"
-  }
+  },
+  "search": "搜索",
+  "automations": "自动化",
+  "pluginsMarket": "插件市场"
 }

@@ -123,7 +123,15 @@
   },
   "welcome": {
     "version": "ZaiGUI 版本",
-    "sendMsg": "给 ZCode 发送消息"
+    "sendMsg": "给 ZCode 发送消息",
+    "greeting": {
+      "morningEarly": "早上好呀，新的一天开始啦",
+      "morning": "上午好呀，有什么想让我帮忙的吗",
+      "noon": "中午好呀，要不要先休息一下",
+      "afternoon": "下午好呀，接下来交给我吧",
+      "evening": "晚上好呀，今天辛苦啦",
+      "lateNight": "夜深啦，别忘了照顾好自己哦"
+    }
   },
   "compaction": {
     "compressing": "正在压缩上下文…（AI 正在总结之前的对话，期间无输出）",

@@ -3,17 +3,17 @@
   "backToChat": "チャットに戻る",
   "tabs": {
     "basic": "一般",
-    "models": "モデル",
+    "models": "モデル設定",
     "usage": "使用統計",
     "memory": "メモリ",
     "skills": "スキル",
     "agents": "サブエージェント",
-    "mcp": "MCP",
+    "mcp": "MCP サーバー",
     "browser": "ブラウザ",
     "other": "その他",
     "advanced": "詳細設定",
     "market": "プラグイン",
-    "hooks": "Hooks",
+    "hooks": "フック",
     "offpeak": "オートメーション",
     "workflows": "ワークフロー"
   },
@@ -358,5 +358,11 @@
       "project": "プロジェクト",
       "global": "グローバル"
     }
+  },
+  "groups": {
+    "basics": "基本設定",
+    "agentCapabilities": "Agent 機能",
+    "dataAndStats": "データと統計",
+    "pluginExtras": "プラグイン拡張"
   }
 }

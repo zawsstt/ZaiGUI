@@ -103,7 +103,7 @@ export default function App() {
   })
 
   /** 打开设置覆盖层（可带分区深链；EnvBanner/InputBox 的入口共用） */
-  const openSettings = (section?: 'env' | 'agents' | 'models') => {
+  const openSettings = (section?: 'env' | 'agents' | 'models' | 'offpeak' | 'market') => {
     if (section) setPendingSettingsSection(section)
     setSettingsOpen(true)
   }
@@ -282,6 +282,7 @@ export default function App() {
           onLocate={locateSessionTab}
           onOpenNewTab={openSessionNewTab}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettingsSection={(section) => openSettings(section)}
         />
       )}
       header={(api) => (

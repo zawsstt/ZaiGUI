@@ -53,6 +53,7 @@ function renderSidebar(overrides: Partial<Parameters<typeof SessionSidebar>[0]> 
     onLocate: vi.fn(),
     onOpenNewTab: vi.fn(),
     onOpenSettings: vi.fn(),
+    onOpenSettingsSection: vi.fn(),
     ...overrides,
   }
   render(<SessionSidebar {...props} />)
@@ -74,6 +75,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
 
   it('搜索过滤：命中显示、无命中空态', async () => {
     renderSidebar()
+    fireEvent.click(await screen.findByText('搜索'))
     const input = (await screen.findByPlaceholderText('搜索任务…')) as HTMLInputElement
     fireEvent.change(input, { target: { value: '周报' } })
     expect(screen.getByText('写周报')).toBeTruthy()
@@ -85,7 +87,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
   it('时间线视图：今天 / 最近 7 天 / 更早 三桶', async () => {
     renderSidebar()
     await screen.findByText('未分组')
-    fireEvent.click(screen.getByTitle('时间线视图'))
+    fireEvent.click(screen.getByTitle('时间线'))
     expect(screen.getByText('今天')).toBeTruthy()
     expect(screen.getByText('最近 7 天')).toBeTruthy()
     expect(screen.getByText('更早')).toBeTruthy()
@@ -96,7 +98,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
   it('新建分组（7 色选择）→ 右键移入分组 → 行出现在分组下', async () => {
     renderSidebar()
     // 新建分组
-    fireEvent.click(await screen.findByText('新建分组'))
+    fireEvent.click(screen.getByTitle('新建分组'))
     const dialog = await screen.findByPlaceholderText('分组名称')
     fireEvent.change(dialog, { target: { value: '重要项目' } })
     fireEvent.click(screen.getByLabelText('橙'))
@@ -145,7 +147,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
 
   it('分组折叠：分组头点击折叠/展开', async () => {
     renderSidebar()
-    fireEvent.click(await screen.findByText('新建分组'))
+    fireEvent.click(screen.getByTitle('新建分组'))
     fireEvent.change(await screen.findByPlaceholderText('分组名称'), { target: { value: 'G1' } })
     fireEvent.click(screen.getByText('创建'))
     const header = await screen.findByText('G1')
@@ -160,7 +162,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
 
   it('归档分区懒加载 + 还原 + 删除确认', async () => {
     const props = renderSidebar()
-    fireEvent.click(await screen.findByText('已归档'))
+    fireEvent.click(screen.getByTitle('已归档'))
     await waitFor(() => expect(props.onLoadArchived).toHaveBeenCalled())
     fireEvent.click(screen.getByText('旧任务'))
     expect(props.onRestore).toHaveBeenCalledWith('sess-x')
@@ -170,7 +172,7 @@ describe('SessionSidebar 侧栏任务列表（M3）', () => {
     const props = renderSidebar()
     fireEvent.click(await screen.findByText('新建任务'))
     expect(props.onNewSession).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByTitle('设置'))
+    fireEvent.click(screen.getAllByTitle('设置')[0])
     expect(props.onOpenSettings).toHaveBeenCalledTimes(1)
   })
 

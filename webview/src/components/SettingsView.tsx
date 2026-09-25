@@ -14,6 +14,23 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { LucideIcon } from 'lucide-react'
+import {
+  Settings2Icon,
+  PackageIcon,
+  Globe2Icon,
+  BrainIcon,
+  BotIcon,
+  BlocksIcon,
+  CableIcon,
+  WandSparklesIcon,
+  AlarmClockIcon,
+  AnchorIcon,
+  BarChart3Icon,
+  WorkflowIcon,
+  WrenchIcon,
+  EllipsisIcon,
+} from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import { BasicSettingsView } from './BasicSettingsView'
 import { OtherSettingsView } from './OtherSettingsView'
@@ -56,29 +73,49 @@ export function SettingsView({ onBack }: Props) {
   const pendingSection = useStore((s) => s.pendingSettingsSection)
   const setPendingSection = useStore((s) => s.setPendingSettingsSection)
   useEffect(() => {
-    if (pendingSection === 'agents' || pendingSection === 'models') {
+    if (pendingSection === 'agents' || pendingSection === 'models' || pendingSection === 'offpeak' || pendingSection === 'market') {
       setTab(pendingSection)
       setPendingSection(null)
     }
   }, [pendingSection, setPendingSection])
 
-  // 官方 SettingsPage 分区序（常规/模型/浏览器/子智能体/技能/MCP/Hooks/插件/自动化/
-  // 工作流/使用统计/记忆/高级/其他）；「命令」分区官方有、插件侧暂无对应面，列路线图
-  const navItems: { key: SettingsTab; icon: string }[] = [
-    { key: 'basic', icon: 'codicon-paintcan' },
-    { key: 'models', icon: 'codicon-server-process' },
-    { key: 'browser', icon: 'codicon-globe' },
-    { key: 'agents', icon: 'codicon-robot' },
-    { key: 'skills', icon: 'codicon-library' },
-    { key: 'mcp', icon: 'codicon-plug' },
-    { key: 'hooks', icon: 'codicon-zap' },
-    { key: 'market', icon: 'codicon-extension' },
-    { key: 'offpeak', icon: 'codicon-moon' },
-    { key: 'workflows', icon: 'codicon-repo-forked' },
-    { key: 'usage', icon: 'codicon-graph' },
-    { key: 'memory', icon: 'codicon-notebook' },
-    { key: 'advanced', icon: 'codicon-gear' },
-    { key: 'other', icon: 'codicon-ellipsis' },
+  // 官方 SettingsPage 三组导航（settingsPageConfig.ts，2.0.3 对齐）：
+  // 基础设置=常规/模型设置/浏览器控制；Agent 能力=记忆/子智能体/插件/MCP 服务器/
+  // 技能/自动化(Beta)/钩子；数据与统计=使用统计。官方「外观/命令/电脑控制/快捷键/
+  // 索引库/引导」暂无对应面列路线图；「插件扩展」为插件自有分区（非官方组，明示区分）
+  const navGroups: { titleKey: string; items: { key: SettingsTab; icon: LucideIcon; beta?: boolean }[] }[] = [
+    {
+      titleKey: 'settings.groups.basics',
+      items: [
+        { key: 'basic', icon: Settings2Icon },
+        { key: 'models', icon: PackageIcon },
+        { key: 'browser', icon: Globe2Icon },
+      ],
+    },
+    {
+      titleKey: 'settings.groups.agentCapabilities',
+      items: [
+        { key: 'memory', icon: BrainIcon },
+        { key: 'agents', icon: BotIcon },
+        { key: 'market', icon: BlocksIcon },
+        { key: 'mcp', icon: CableIcon },
+        { key: 'skills', icon: WandSparklesIcon },
+        { key: 'offpeak', icon: AlarmClockIcon, beta: true },
+        { key: 'hooks', icon: AnchorIcon },
+      ],
+    },
+    {
+      titleKey: 'settings.groups.dataAndStats',
+      items: [{ key: 'usage', icon: BarChart3Icon }],
+    },
+    {
+      titleKey: 'settings.groups.pluginExtras',
+      items: [
+        { key: 'workflows', icon: WorkflowIcon },
+        { key: 'advanced', icon: WrenchIcon },
+        { key: 'other', icon: EllipsisIcon },
+      ],
+    },
   ]
 
   return (
@@ -94,18 +131,25 @@ export function SettingsView({ onBack }: Props) {
       </header>
 
       <div className="settings-view__main">
-        {/* 左侧导航：官方 SettingsPage 命名文本导航形态（M6 前为纯图标窄栏） */}
+        {/* 左侧导航：官方 SettingsPage 三组命名导航（SettingsSidebarButton 形态：
+            h-8 rounded-xl gap-2 px-2.5，选中 bg-surface-hover；组标题 subtlest） */}
         <aside className="settings-view__sidebar">
-          {navItems.map((it) => (
-            <button
-              key={it.key}
-              className={cx('settings-view__nav-item', tab === it.key && 'active')}
-              onClick={() => setTab(it.key)}
-              aria-label={t(`settings.tabs.${it.key}`)}
-            >
-              <span className={cx('codicon', it.icon)} />
-              <span className="settings-view__nav-label">{t(`settings.tabs.${it.key}`)}</span>
-            </button>
+          {navGroups.map((group) => (
+            <div key={group.titleKey} className="settings-view__nav-group">
+              <div className="settings-view__nav-group-title">{t(group.titleKey)}</div>
+              {group.items.map((it) => (
+                <button
+                  key={it.key}
+                  className={cx('settings-view__nav-item', tab === it.key && 'active')}
+                  onClick={() => setTab(it.key)}
+                  aria-label={t(`settings.tabs.${it.key}`)}
+                >
+                  <it.icon className="settings-view__nav-icon" aria-hidden="true" />
+                  <span className="settings-view__nav-label">{t(`settings.tabs.${it.key}`)}</span>
+                  {it.beta && <span className="settings-view__nav-beta">Beta</span>}
+                </button>
+              ))}
+            </div>
           ))}
         </aside>
 

@@ -1,17 +1,18 @@
 /**
- * SessionSidebar — 侧栏任务列表（M3：官方形态化）
+ * SessionSidebar — 侧栏任务列表（2.0.3：官方 WorkspaceSidebar 结构对齐）
  *
- * 官方参照（WorkspaceSidebar/TaskList/TaskListItem/GroupedTasks 系列，Apache-2.0）：
- * - 顶栏：侧栏开关 + 视图切换（分组/时间线，segmented 图标钮）
- * - 新建任务 + 搜索（客户端过滤标题）
- * - 分组视图：置顶区 → 具名分组（7 色圆点 + 计数 + 折叠）→ 未分组；
- *   分组管理经右键菜单（移入/移出/重命名）与「新建分组」入口
- * - 时间线视图：今天 / 最近 7 天 / 更早 三桶
- * - 行体 SessionRow（官方 rounded-lg 行形态）
- * - 归档折叠分区（懒加载/还原/删除）
- * - 底部：设置入口
+ * 官方参照（WorkspaceSidebar/TaskList/WorkspaceSidebarFooter，Apache-2.0）：
+ * - 顶部动作区四行（`flex flex-col gap-1 px-2 py-2`）：新建任务(MessageCirclePlus)/
+ *   搜索(Search，展开过滤输入)/自动化(CalendarClock，跳设置·自动化)/
+ *   插件市场(Blocks，跳设置·插件)，行 `h-8 rounded-lg justify-start gap-2 hover:bg-surface-hover`
+ * - 任务区工具条：胶囊切换（分组/时间线，`h-7 rounded-full bg-surface p-0.5`，
+ *   选中项 `bg-background rounded-full`）+ 右侧 Plus(新建分组)/Archive(归档分区开关)
+ * - 任务列表：SessionRow（官方 rounded-lg 行形态）
+ * - footer（官方 WorkspaceSidebarFooter）：`px-4 pt-2 pb-4` + 账号钮
+ *   （Avatar fallback User + "连接使用"）+ 齿轮（打开设置）
+ * - ⌘N/⌘K 快捷键徽章：官方有；插件宿主为 IDE，快捷键被 IDE 占用，不展示不绑定（诚实原则）
  *
- * 未移植：dnd 拖拽排序/拖入分组（官方 dnd-kit，插件侧列入后续）、工作区视图（单工作区无意义）。
+ * 未移植：工作区/项目视图（单工作区无意义）、dnd 拖拽排序、ListFilter 筛选（无数据面）。
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -22,10 +23,14 @@ import {
   SearchIcon,
   SettingsIcon,
   ChevronDownIcon,
-  ListTreeIcon,
+  HashIcon,
   HistoryIcon,
   PinIcon,
   TrashIcon,
+  MessageCirclePlusIcon,
+  CalendarClockIcon,
+  BlocksIcon,
+  UserIcon,
 } from 'lucide-react'
 import type { SessionInfo } from '@/types/messages'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -57,13 +62,14 @@ interface Props extends SidebarApi {
   /** 在新标签页打开会话（按 sessionId） */
   onOpenNewTab: (sessionId: string) => void
   onOpenSettings: () => void
+  /** 带分区打开设置（自动化=offpeak / 插件=market，官方侧栏两动作行的落点） */
+  onOpenSettingsSection: (section: 'offpeak' | 'market') => void
 }
 
 interface CtxMenuState {
   x: number
   y: number
   session: SessionInfo
-  /** 二级页：移入分组的分组清单 */
   page: 'main' | 'assign'
 }
 
@@ -84,20 +90,22 @@ export function SessionSidebar({
   onLocate,
   onOpenNewTab,
   onOpenSettings,
+  onOpenSettingsSection,
 }: Props) {
   const { t } = useTranslation()
   const org = useTaskOrganization()
   const [search, setSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [ctxMenu, setCtxMenu] = useState<CtxMenuState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SessionInfo | null>(null)
-  /** 新建/重命名分组弹窗 */
   const [groupEditor, setGroupEditor] = useState<
     { mode: 'create' } | { mode: 'edit'; id: string; name: string } | null
   >(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const ctxMenuRef = useRef<HTMLDivElement>(null)
 
-  // 展开归档分区时懒加载（与 HistoryView 的 onLoadArchived 同语义）
+  // 展开归档分区时懒加载（与 HistoryView 时代同语义）
   useEffect(() => {
     if (archiveOpen) onLoadArchived()
   }, [archiveOpen, onLoadArchived])
@@ -129,6 +137,19 @@ export function SessionSidebar({
     }
   }, [ctxMenu])
 
+  // 搜索行展开即聚焦；无过滤词时收起
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus()
+  }, [searchOpen])
+
+  const toggleSearch = () => {
+    if (searchOpen && !search.trim()) {
+      setSearchOpen(false)
+    } else {
+      setSearchOpen(true)
+    }
+  }
+
   const ctxSession = ctxMenu?.session
   const ctxPinned = ctxSession ? org.pinned.includes(ctxSession.sessionId) : false
 
@@ -148,6 +169,10 @@ export function SessionSidebar({
       />
     </div>
   )
+
+  /** 官方动作行基类（WorkspaceSidebar L1266：h-8 rounded-lg justify-start gap-2） */
+  const actionRow =
+    'flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-left text-ui-base text-foreground transition-colors hover:bg-surface-hover hover:text-foreground'
 
   const renderGroupHeader = (
     key: string,
@@ -178,8 +203,8 @@ export function SessionSidebar({
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-foreground select-none">
-      {/* 顶栏：侧栏开关 + 视图切换 */}
-      <div className="flex h-9 flex-none items-center gap-1 px-2">
+      {/* 顶栏：侧栏开关（官方在窗口铬具位；工具窗形态放栏顶） */}
+      <div className="flex h-9 flex-none items-center px-2">
         <button
           type="button"
           onClick={toggle}
@@ -189,60 +214,119 @@ export function SessionSidebar({
         >
           <PanelLeftIcon className="size-4" />
         </button>
-        <div className="ml-1 flex h-6 items-center rounded-md bg-surface p-0.5">
-          <button
-            type="button"
-            onClick={() => org.setView('grouped')}
-            className={`flex h-5 w-6 items-center justify-center rounded-sm transition-colors ${
-              org.view === 'grouped' ? 'bg-card text-foreground' : 'text-foreground-subtle hover:text-foreground'
-            }`}
-            aria-label={t('shell.viewGrouped')}
-            title={t('shell.viewGrouped')}
-          >
-            <ListTreeIcon className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => org.setView('timeline')}
-            className={`flex h-5 w-6 items-center justify-center rounded-sm transition-colors ${
-              org.view === 'timeline' ? 'bg-card text-foreground' : 'text-foreground-subtle hover:text-foreground'
-            }`}
-            aria-label={t('shell.viewTimeline')}
-            title={t('shell.viewTimeline')}
-          >
-            <HistoryIcon className="size-3.5" />
-          </button>
-        </div>
-        <span className="ml-1 flex-1 truncate text-ui-sm font-medium">{t('shell.tasksHeader')}</span>
       </div>
 
-      {/* 新建任务 */}
-      <div className="flex-none px-2 pb-2">
+      {/* 顶部动作区（官方四行：flex flex-col gap-1 px-2 py-2） */}
+      <div className="flex flex-none flex-col gap-1 px-2 py-1">
         <button
           type="button"
           onClick={onNewSession}
           disabled={newSessionDisabled}
           title={newSessionDisabled ? t('shell.newSessionDisabled') : t('shell.newTask')}
-          className="flex h-7 w-full items-center gap-1.5 rounded-md border border-transparent bg-secondary px-2 text-ui-base text-foreground transition-colors hover:bg-secondary/80 disabled:pointer-events-none disabled:opacity-50"
+          className={`${actionRow} disabled:pointer-events-none disabled:opacity-50`}
         >
-          <PlusIcon className="size-3.5" />
-          {t('shell.newTask')}
+          <MessageCirclePlusIcon className="size-4 shrink-0" />
+          <span className="truncate">{t('shell.newTask')}</span>
         </button>
+        <button
+          type="button"
+          onClick={toggleSearch}
+          className={`${actionRow} ${searchOpen ? 'bg-selected text-foreground' : ''}`}
+          aria-expanded={searchOpen}
+        >
+          <SearchIcon className="size-4 shrink-0" />
+          <span className="truncate">{t('shell.search')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenSettingsSection('offpeak')}
+          className={actionRow}
+        >
+          <CalendarClockIcon className="size-4 shrink-0" />
+          <span className="truncate">{t('shell.automations')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenSettingsSection('market')}
+          className={actionRow}
+        >
+          <BlocksIcon className="size-4 shrink-0" />
+          <span className="truncate">{t('shell.pluginsMarket')}</span>
+        </button>
+        {/* 过滤输入（搜索行展开；官方对应命令中心，插件侧等价为任务过滤） */}
+        {searchOpen && (
+          <div className="flex h-7 items-center gap-1.5 rounded-lg border border-input-border bg-input px-2 focus-within:border-input-border-focused">
+            <SearchIcon className="size-3.5 flex-none text-foreground-subtlest" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && !search.trim()) setSearchOpen(false)
+              }}
+              placeholder={t('shell.searchPlaceholder')}
+              className="w-full min-w-0 bg-transparent text-ui-caption text-foreground outline-none placeholder:text-foreground-subtlest"
+              spellCheck={false}
+            />
+          </div>
+        )}
       </div>
 
-      {/* 搜索 */}
-      <div className="flex-none px-2 pb-2">
-        <div className="flex h-7 items-center gap-1.5 rounded-md border border-input-border bg-input px-2 focus-within:border-input-border-focused">
-          <SearchIcon className="size-3.5 flex-none text-foreground-subtlest" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('shell.searchPlaceholder')}
-            className="w-full min-w-0 bg-transparent text-ui-caption text-foreground outline-none placeholder:text-foreground-subtlest"
-            spellCheck={false}
-          />
+      {/* 任务区工具条（官方：胶囊视图切换 + 右侧 Plus/Archive） */}
+      <div className="flex h-9 flex-none items-center gap-1 pl-2.5 pr-3">
+        <div className="flex h-7 w-fit items-center overflow-hidden rounded-full bg-surface p-0.5">
+          <button
+            type="button"
+            onClick={() => org.setView('grouped')}
+            className={`flex h-6 items-center gap-1 rounded-full py-0 pl-1.5 pr-2 text-ui-sm font-medium transition-colors ${
+              org.view === 'grouped'
+                ? 'bg-background text-foreground'
+                : 'text-foreground-subtle hover:text-foreground'
+            }`}
+            aria-label={t('shell.viewGrouped')}
+            title={t('shell.viewGrouped')}
+          >
+            <HashIcon className="size-3" />
+            {t('shell.viewGrouped')}
+          </button>
+          <button
+            type="button"
+            onClick={() => org.setView('timeline')}
+            className={`flex h-6 items-center gap-1 rounded-full py-0 pl-1.5 pr-2 text-ui-sm font-medium transition-colors ${
+              org.view === 'timeline'
+                ? 'bg-background text-foreground'
+                : 'text-foreground-subtle hover:text-foreground'
+            }`}
+            aria-label={t('shell.viewTimeline')}
+            title={t('shell.viewTimeline')}
+          >
+            <HistoryIcon className="size-3" />
+            {t('shell.viewTimeline')}
+          </button>
         </div>
+        <div className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setGroupEditor({ mode: 'create' })}
+          className="flex size-7 items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-hover hover:text-foreground"
+          aria-label={t('shell.newGroup')}
+          title={t('shell.newGroup')}
+        >
+          <PlusIcon className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setArchiveOpen((v) => !v)}
+          className={`flex size-7 items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-hover hover:text-foreground ${
+            archiveOpen ? 'bg-selected text-foreground' : ''
+          }`}
+          aria-label={t('shell.archivedHeader')}
+          title={t('shell.archivedHeader')}
+          aria-expanded={archiveOpen}
+        >
+          <TrashIcon className="size-3.5" />
+        </button>
       </div>
 
       {/* 任务列表 */}
@@ -275,16 +359,6 @@ export function SessionSidebar({
             ))}
             {renderGroupHeader('ungrouped', t('shell.ungrouped'), grouped.ungrouped.length, { collapsible: false })}
             {grouped.ungrouped.map(renderRow)}
-            <div className="px-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setGroupEditor({ mode: 'create' })}
-                className="flex h-6 w-full items-center gap-1.5 rounded-md px-1.5 text-ui-sm text-foreground-subtle transition-colors hover:bg-hover hover:text-foreground"
-              >
-                <PlusIcon className="size-3" />
-                {t('shell.newGroup')}
-              </button>
-            </div>
           </>
         ) : (
           timeline.map((bucket) => (
@@ -298,22 +372,10 @@ export function SessionSidebar({
         )}
       </div>
 
-      {/* 归档分区（折叠态；展开懒加载） */}
-      <div className="flex-none border-t border-border">
-        <button
-          type="button"
-          onClick={() => setArchiveOpen((v) => !v)}
-          className="flex h-8 w-full items-center gap-1 px-3 text-ui-sm text-foreground-subtle transition-colors hover:bg-hover hover:text-foreground"
-          aria-expanded={archiveOpen}
-        >
-          <ChevronDownIcon className={`size-3.5 transition-transform ${archiveOpen ? '' : '-rotate-90'}`} />
-          {t('shell.archivedHeader')}
-          {archivedSessions.length > 0 && (
-            <span className="ml-auto text-ui-xs text-foreground-subtlest">{archivedSessions.length}</span>
-          )}
-        </button>
-        {archiveOpen && (
-          <ul className="max-h-56 overflow-y-auto px-2 pb-1">
+      {/* 归档分区（工具条 Archive 图标开关；展开懒加载） */}
+      {archiveOpen && (
+        <div className="flex-none border-t border-border">
+          <ul className="max-h-56 overflow-y-auto px-2 py-1">
             {archivedLoading ? (
               <li className="px-3 py-3 text-center text-ui-sm text-foreground-subtlest">
                 {t('shell.archivedLoading')}
@@ -346,15 +408,26 @@ export function SessionSidebar({
               ))
             )}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* 底部：设置入口 */}
-      <div className="flex h-9 flex-none items-center border-t border-border px-2">
+      {/* footer（官方 WorkspaceSidebarFooter：账号钮 + 齿轮） */}
+      <div className="flex flex-none items-center gap-2 border-t border-border px-4 pt-2 pb-3">
         <button
           type="button"
           onClick={onOpenSettings}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-hover hover:text-foreground"
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-tl-2xl rounded-bl-2xl text-left transition-colors hover:bg-surface-hover"
+          title={t('shell.settings')}
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-background text-foreground-subtle">
+            <UserIcon className="size-4" />
+          </span>
+          <span className="truncate text-ui-base font-semibold text-foreground">{t('shell.settings')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground"
           aria-label={t('shell.settings')}
           title={t('shell.settings')}
         >
@@ -492,7 +565,7 @@ export function SessionSidebar({
         />
       )}
 
-      {/* 归档删除确认（软删；承接 HistoryView 的 danger modal 语义） */}
+      {/* 归档删除确认（软删；danger modal 语义） */}
       {deleteTarget && (
         <ConfirmDialog
           title={t('shell.deleteConfirmTitle')}

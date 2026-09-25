@@ -16,8 +16,8 @@
   "deleteConfirmTitle": "Delete archived session",
   "deleteConfirmMessage": "Delete \"{{title}}\"? This cannot be undone.",
   "deleteConfirmOk": "Delete",
-  "viewGrouped": "Grouped view",
-  "viewTimeline": "Timeline view",
+  "viewGrouped": "Grouped",
+  "viewTimeline": "Timeline",
   "pinned": "Pinned",
   "ungrouped": "Ungrouped",
   "groupEmpty": "Right-click a task to move it here",
@@ -49,5 +49,8 @@
     "workflows": "Workflows",
     "tasks": "Background tasks",
     "close": "Close pane"
-  }
+  },
+  "search": "Search",
+  "automations": "Automations",
+  "pluginsMarket": "Plugins"
 }

@@ -43,9 +43,12 @@
 
   &__greeting {
     margin: 0;
-    font-size: 28px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    /* 官方 ConversationDraftEmptyState：font-medium 居中，字号自适应 20–30px
+       （官方为容器测量收缩，此处 clamp 等效）；静态文本无逐字动效 */
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 500;
+    letter-spacing: normal;
+    line-height: 1.2;
     color: var(--text-primary);
     text-align: center;
     animation: welcome-greeting-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;

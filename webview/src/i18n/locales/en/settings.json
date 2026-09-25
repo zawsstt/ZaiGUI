@@ -2,7 +2,7 @@
   "title": "Settings",
   "backToChat": "Back to chat",
   "tabs": {
-    "basic": "Basics",
+    "basic": "General",
     "models": "Models",
     "usage": "Usage",
     "memory": "Memory",
@@ -12,9 +12,9 @@
     "browser": "Browser",
     "other": "Other",
     "advanced": "Advanced",
-    "market": "Plugin Market",
+    "market": "Plugins",
     "hooks": "Hooks",
-    "offpeak": "Off-Peak Tasks",
+    "offpeak": "Automations",
     "workflows": "Workflows"
   },
   "theme": {

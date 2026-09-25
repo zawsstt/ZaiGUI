@@ -62,20 +62,22 @@ export function SettingsView({ onBack }: Props) {
     }
   }, [pendingSection, setPendingSection])
 
+  // 官方 SettingsPage 分区序（常规/模型/浏览器/子智能体/技能/MCP/Hooks/插件/自动化/
+  // 工作流/使用统计/记忆/高级/其他）；「命令」分区官方有、插件侧暂无对应面，列路线图
   const navItems: { key: SettingsTab; icon: string }[] = [
     { key: 'basic', icon: 'codicon-paintcan' },
     { key: 'models', icon: 'codicon-server-process' },
-    { key: 'usage', icon: 'codicon-graph' },
-    { key: 'memory', icon: 'codicon-notebook' },
-    { key: 'skills', icon: 'codicon-library' },
-    { key: 'agents', icon: 'codicon-robot' },
-    { key: 'mcp', icon: 'codicon-plug' },
-    { key: 'market', icon: 'codicon-extension' },
     { key: 'browser', icon: 'codicon-globe' },
-    { key: 'advanced', icon: 'codicon-gear' },
+    { key: 'agents', icon: 'codicon-robot' },
+    { key: 'skills', icon: 'codicon-library' },
+    { key: 'mcp', icon: 'codicon-plug' },
     { key: 'hooks', icon: 'codicon-zap' },
+    { key: 'market', icon: 'codicon-extension' },
     { key: 'offpeak', icon: 'codicon-moon' },
     { key: 'workflows', icon: 'codicon-repo-forked' },
+    { key: 'usage', icon: 'codicon-graph' },
+    { key: 'memory', icon: 'codicon-notebook' },
+    { key: 'advanced', icon: 'codicon-gear' },
     { key: 'other', icon: 'codicon-ellipsis' },
   ]
 
@@ -92,16 +94,17 @@ export function SettingsView({ onBack }: Props) {
       </header>
 
       <div className="settings-view__main">
-        {/* 左侧窄边栏：纯图标，hover CSS tooltip 显示文字（与主界面 icon-button 一致） */}
+        {/* 左侧导航：官方 SettingsPage 命名文本导航形态（M6 前为纯图标窄栏） */}
         <aside className="settings-view__sidebar">
           {navItems.map((it) => (
             <button
               key={it.key}
               className={cx('settings-view__nav-item', tab === it.key && 'active')}
               onClick={() => setTab(it.key)}
-              data-tooltip={t(`settings.tabs.${it.key}`)}
+              aria-label={t(`settings.tabs.${it.key}`)}
             >
               <span className={cx('codicon', it.icon)} />
+              <span className="settings-view__nav-label">{t(`settings.tabs.${it.key}`)}</span>
             </button>
           ))}
         </aside>

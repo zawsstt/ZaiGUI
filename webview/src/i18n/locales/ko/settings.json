@@ -2,9 +2,9 @@
   "title": "설정",
   "backToChat": "채팅으로 돌아가기",
   "tabs": {
-    "basic": "기본 설정",
-    "models": "모델 관리",
-    "usage": "사용량",
+    "basic": "일반",
+    "models": "모델",
+    "usage": "사용 통계",
     "memory": "메모리",
     "skills": "스킬",
     "agents": "서브 에이전트",
@@ -12,9 +12,9 @@
     "browser": "브라우저",
     "other": "기타 설정",
     "advanced": "고급 설정",
-    "market": "플러그인 마켓",
+    "market": "플러그인",
     "hooks": "Hooks",
-    "offpeak": "오프피크 작업",
+    "offpeak": "자동화",
     "workflows": "워크플로"
   },
   "theme": {

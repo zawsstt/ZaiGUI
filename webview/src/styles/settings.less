@@ -66,33 +66,42 @@
 
   /* 左侧窄边栏：纯图标，hover CSS tooltip 从右侧弹出文字（对齐 cc-gui collapsed 态）*/
   &__sidebar {
-    width: 48px;
+    width: 168px; /* M6：官方 SettingsPage 命名文本导航（原 48px 图标窄栏） */
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     padding: 8px 0;
     background: var(--bg-secondary);
     border-right: 1px solid var(--border-primary);
+    overflow-y: auto;
   }
 
   &__nav-item {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
+    gap: 8px;
+    width: auto;
+    height: 30px;
     margin: 0 8px;
+    padding: 0 8px;
     border: none;
     border-radius: 6px;
     background: transparent;
     color: var(--text-secondary);
+    font-size: 13px;
     cursor: pointer;
     position: relative;
-    .tooltip-right-center(8px);
 
     .codicon {
-      font-size: 13px; /* 与 Header 图标按钮同档，避免撑满按钮 */
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .settings-view__nav-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     &:hover {

@@ -122,5 +122,11 @@
   "remigrateDoneBody": "移行済みチャネル：{{names}}",
   "remigrateNoneBody": "移行可能なチャネルが旧設定にありません（平文 API キーが必要です）",
   "remigrateFailedTitle": "移行に失敗しました",
-  "remigrateErrorBody": "移行に失敗しました：{{error}}"
+  "remigrateErrorBody": "移行に失敗しました：{{error}}",
+  "nav": {
+    "all": "すべて",
+    "preset": "Zhipu",
+    "custom": "カスタムプロバイダー",
+    "addProvider": "プロバイダーを追加"
+  }
 }

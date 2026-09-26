@@ -122,5 +122,11 @@
   "remigrateDoneBody": "마이그레이션된 채널: {{names}}",
   "remigrateNoneBody": "이전 설정에 마이그레이션 가능한 채널이 없습니다(평문 API 키 필요)",
   "remigrateFailedTitle": "마이그레이션 실패",
-  "remigrateErrorBody": "마이그레이션 실패: {{error}}"
+  "remigrateErrorBody": "마이그레이션 실패: {{error}}",
+  "nav": {
+    "all": "전체",
+    "preset": "Z.ai",
+    "custom": "사용자 지정 공급자",
+    "addProvider": "공급자 추가"
+  }
 }

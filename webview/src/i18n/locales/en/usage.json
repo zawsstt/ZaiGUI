@@ -140,5 +140,9 @@
   "tabs": {
     "appUsage": "App usage",
     "codingPlan": "Personal plan"
+  },
+  "modelChart": {
+    "title": "Model usage",
+    "other": "Other"
   }
 }

@@ -122,5 +122,11 @@
   "remigrateDoneBody": "已遷入渠道：{{names}}",
   "remigrateNoneBody": "舊版設定中沒有可遷移的渠道（需要渠道帶明文 API Key）",
   "remigrateFailedTitle": "遷移失敗",
-  "remigrateErrorBody": "遷移失敗：{{error}}"
+  "remigrateErrorBody": "遷移失敗：{{error}}",
+  "nav": {
+    "all": "全部",
+    "preset": "智譜",
+    "custom": "自訂供應商",
+    "addProvider": "新增供應商"
+  }
 }

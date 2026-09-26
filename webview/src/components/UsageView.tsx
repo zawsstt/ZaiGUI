@@ -35,6 +35,7 @@ import type { ActivitySummary, ActivitySeriesPoint, ToolUsageData, UsageRange } 
 import { fmtBig, fmtTime, fmtResetTime } from '@/utils/format'
 import { QuotaCards } from './QuotaCards'
 import { LineChart } from './LineChart'
+import { ModelUsagePie } from './ModelUsagePie'
 import type { ChartSeries } from './LineChart'
 import '../styles/usage-view.less'
 
@@ -839,6 +840,8 @@ export function UsageView() {
               <ActivitySection dayTotals={activityTotals} summary={appUsage.activitySummary} />
               <TokenHeatmap dayTotals={activityTotals} />
               <TrendsSection dayTotals={dayTotals} />
+              {/* 官方 AppUsagePanel 第四张图：模型用量环形图（无数据自隐藏） */}
+              <ModelUsagePie />
             </>
           ) : !appUsageError ? (
             <div className="usage-view__loading">{t('usage.quota.loading')}</div>

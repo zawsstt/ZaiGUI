@@ -1,6 +1,6 @@
 {
   "name": "zcode-webview",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "private": true,
   "type": "module",
   "description": "ZCode IDEA 插件的 JCEF webview（cc-gui 风格 React UI）",

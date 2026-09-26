@@ -381,6 +381,8 @@ export function ModelListView() {
 
   const [query, setQuery] = useState('')
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
+  /** 双栏左栏选中（2.0.6 官方 SectionLayout/Navigation 对齐）：null=全部 */
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null)
   /** 重迁确认弹窗（null=关闭） */
   const [remigrateConfirm, setRemigrateConfirm] = useState(false)
   /** 编辑弹窗目标：'add'=新增、provider=编辑、null=关闭 */
@@ -420,6 +422,12 @@ export function ModelListView() {
           p.providerId.toLowerCase().includes(q),
       )
   }, [providers, query])
+
+  // 双栏左栏选中过滤：null=全部（搜索与选中叠加——选中后搜索仍可用）
+  const visible2 = useMemo(
+    () => (selectedProviderId ? visible.filter((p) => p.providerId === selectedProviderId) : visible),
+    [visible, selectedProviderId],
+  )
 
   const openConfig = () => {
     if (configPath) sendToJava({ op: 'openFile', filePath: configPath, line: 1 })
@@ -513,7 +521,18 @@ export function ModelListView() {
   }
 
   return (
-    <div className="model-list-view">
+    <div className="model-list-view model-list-view--dual">
+      {/* 左栏：官方 Navigation 形态供应商导航（2.0.6 双栏对齐） */}
+      <ProviderNavPanel
+        providers={providers ?? []}
+        selectedId={selectedProviderId}
+        onSelect={setSelectedProviderId}
+        onAdd={() => {
+          if (providerSaveError) useStore.setState({ providerSaveError: null })
+          setEditorTarget('add')
+        }}
+      />
+      <div className="model-list-view__main-col">
       <div className="model-list-view__toolbar">
         <div className="model-list-view__toolbar-row">
           <span className="model-list-view__hint">
@@ -607,7 +626,7 @@ export function ModelListView() {
         <div className="model-list-view__loading">
           <span className="codicon codicon-loading spin" /> {t('models.loading')}
         </div>
-      ) : visible.length === 0 ? (
+      ) : visible2.length === 0 ? (
         <div className="model-list-view__empty">
           <span className="codicon codicon-server-process" />
           <span>{t('models.empty')}</span>
@@ -616,7 +635,7 @@ export function ModelListView() {
       ) : (
         <div className="model-list-view__list">
           {/* 内置渠道区：只读展示生效渠道（启停以 ZCode 客户端配置为准，禁用不展示）*/}
-          {visible.some((p) => p.providerId.startsWith('builtin:')) && (
+          {visible2.some((p) => p.providerId.startsWith('builtin:')) && (
             <div className="model-list-view__section">
               <span className="model-list-view__section-title">{t('models.section.builtin')}</span>
               <span className="model-list-view__section-hint">{t('models.section.builtinHint')}</span>
@@ -635,7 +654,7 @@ export function ModelListView() {
 
           {/* 自定义供应商区：插件内增删改 + 独立启停 + 上移/下移排序（v2 写 providerOrder）。
               拖拽方案废弃（缺陷BX）：draggable 挂整卡与卡内 toggle/按钮点击冲突，按下即灰 */}
-          {visible.some((p) => !p.providerId.startsWith('builtin:')) && (
+          {visible2.some((p) => !p.providerId.startsWith('builtin:')) && (
             <div className="model-list-view__section">
               <span className="model-list-view__section-title">{t('models.section.custom')}</span>
               {newCli && (
@@ -643,7 +662,7 @@ export function ModelListView() {
               )}
             </div>
           )}
-          {visible
+          {visible2
             .filter((p) => !p.providerId.startsWith('builtin:'))
             .map((p, idx, arr) => (
               <ProviderCard
@@ -808,6 +827,76 @@ export function ModelListView() {
           }}
         />
       )}
+      </div>
     </div>
+  )
+}
+
+/**
+ * 双栏左栏：官方 model-provider-section/Navigation.tsx 形态。
+ * 分组「智谱」（builtin:*）与「自定义供应商」；条目 h-8 rounded-lg 选中态
+ * （border-border-hover + 卡选中底）；状态点 size-2（内置 via: selected=绿 /
+ * fallback=黄；自定义统一绿）。「全部」项置顶恢复平铺；底部官方式「添加供应商」。
+ */
+function ProviderNavPanel({
+  providers,
+  selectedId,
+  onSelect,
+  onAdd,
+}: {
+  providers: ModelManageProvider[]
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+  onAdd: () => void
+}) {
+  const { t } = useTranslation()
+  const cx2 = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+  const builtin = providers.filter((p) => p.providerId.startsWith('builtin:'))
+  const custom = providers.filter((p) => !p.providerId.startsWith('builtin:'))
+
+  const item = (p: ModelManageProvider) => {
+    const selected = selectedId === p.providerId
+    const dot = p.via === 'fallback' ? 'warning' : 'ready'
+    return (
+      <button
+        key={p.providerId}
+        type="button"
+        className={cx2('mlv-nav__item', selected && 'is-selected')}
+        onClick={() => onSelect(selected ? null : p.providerId)}
+        title={p.providerName}
+      >
+        <span className={cx2('mlv-nav__dot', `is-${dot}`)} aria-hidden="true" />
+        <span className="mlv-nav__name">{p.providerName}</span>
+        {p.plan && <span className="mlv-nav__plan">{t(`models.plan.${p.plan}`, { defaultValue: p.plan })}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <aside className="mlv-nav" aria-label={t('models.title')}>
+      <button
+        type="button"
+        className={cx2('mlv-nav__item', selectedId == null && 'is-selected')}
+        onClick={() => onSelect(null)}
+      >
+        <span className="mlv-nav__name">{t('models.nav.all')}</span>
+      </button>
+      {builtin.length > 0 && (
+        <div className="mlv-nav__group">
+          <div className="mlv-nav__group-title">{t('models.nav.preset')}</div>
+          {builtin.map(item)}
+        </div>
+      )}
+      {custom.length > 0 && (
+        <div className="mlv-nav__group">
+          <div className="mlv-nav__group-title">{t('models.nav.custom')}</div>
+          {custom.map(item)}
+        </div>
+      )}
+      <button type="button" className="mlv-nav__add" onClick={onAdd}>
+        <span className="codicon codicon-plus" />
+        {t('models.nav.addProvider')}
+      </button>
+    </aside>
   )
 }

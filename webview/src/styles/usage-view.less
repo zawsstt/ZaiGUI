@@ -554,3 +554,98 @@
     transform: rotate(360deg);
   }
 }
+
+/* ============ 模型用量环形图（2.0.6，官方 AppUsageModelUsagePieChart 同构） ============ */
+
+.usage-view__pie-card {
+  background: var(--bg-elevated);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.usage-view__pie-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.usage-view__pie-donut {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.usage-view__pie-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.usage-view__pie-center-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+.usage-view__pie-center-unit {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.usage-view__pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 200px;
+  max-width: 320px;
+}
+
+.usage-view__pie-legend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.usage-view__pie-legend-row:last-child {
+  border-bottom: none;
+}
+
+.usage-view__pie-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.usage-view__pie-name {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.usage-view__pie-share {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-view__pie-value {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: right;
+}

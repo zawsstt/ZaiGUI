@@ -139,5 +139,9 @@
   "tabs": {
     "appUsage": "应用用量",
     "codingPlan": "个人套餐"
+  },
+  "modelChart": {
+    "title": "模型用量",
+    "other": "其他"
   }
 }

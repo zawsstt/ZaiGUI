@@ -123,5 +123,11 @@
   "remigrateDoneBody": "Migrated: {{names}}",
   "remigrateNoneBody": "No migratable channel in the legacy config (a plain API key is required)",
   "remigrateFailedTitle": "Migration failed",
-  "remigrateErrorBody": "Migration failed: {{error}}"
+  "remigrateErrorBody": "Migration failed: {{error}}",
+  "nav": {
+    "all": "All",
+    "preset": "Z.ai",
+    "custom": "Custom providers",
+    "addProvider": "Add provider"
+  }
 }

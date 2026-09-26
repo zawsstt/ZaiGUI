@@ -139,5 +139,9 @@
   "tabs": {
     "appUsage": "アプリ利用量",
     "codingPlan": "個人プラン"
+  },
+  "modelChart": {
+    "title": "モデル別使用量",
+    "other": "その他"
   }
 }

@@ -3,7 +3,7 @@
  *
  * PluginShellLayout：
  *   左侧栏（SessionSidebar：任务列表/搜索/归档/设置入口）
- *   + 中列（ChatHeader 薄顶栏 + EnvBanner + ChatView + StatusPanel + InputBox）
+ *   + 中列（ChatHeader 薄顶栏 + EnvBanner + ChatView + InputBox）
  *   + 右侧面板槽（M5 填充）
  * 设置页改为覆盖层（官方 WorkspaceSettingsLayer 同形态）；历史整页撤掉，能力并入侧栏。
  * 会话区常驻挂载（覆盖层叠加其上，滚动位置与输入草稿不丢——
@@ -20,7 +20,6 @@ import { PluginShellLayout } from '@/components/shell/PluginShellLayout'
 import { SessionSidebar } from '@/components/shell/SessionSidebar'
 import { ChatHeader } from '@/components/ChatHeader'
 import { ChatView } from '@/components/ChatView'
-import { StatusPanel } from '@/components/StatusPanel'
 import { SettingsView } from '@/components/SettingsView'
 import { InputBox } from '@/components/InputBox'
 import { AskUserDialog } from '@/components/AskUserDialog'
@@ -385,8 +384,9 @@ export default function App() {
         onOpenAgentSettings={() => openSettings('agents')}
         onOpenModelSettings={() => openSettings('models')}
       />
-      {/* 底部状态条（官方纵向序：会话区 → 输入区 → 底部面板；M4 起承担终端/统计/Changes 摘要） */}
-      <StatusPanel />
+      {/* 2.0.5：StatusPanel（cc-gui 遗产底部统计条）拆除——官方底部无常驻条，
+          任务/子代理/文件改动都在消息流工具卡（TodoWrite/Agent/变更摘要），
+          终端入口在顶栏（联动 IDE 原生终端，对应官方底部终端面板） */}
 
       {/* 新建会话二次确认 */}
       {confirmNewSession && (

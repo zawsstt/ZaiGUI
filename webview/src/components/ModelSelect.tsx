@@ -1,7 +1,7 @@
 /**
  * 模型选择下拉（官方客户端结构对齐，style-spec-official §1.3/§1.4）
  *
- * - 触发器：用量环 ◎（SVG 圆环 stroke 2 / r 5.5）+ 当前模型名 + chevron-down。
+ * - 触发器：PackageIcon size-4 + 当前模型名 + chevron-down（官方 ModelConfigSelect 同构）。
  *   环色按 store quota 剩余百分比映射：>50 绿 / 20-50 橙 / <20 红；无 quota 数据为灰。
  *   （quota 来自 bigmodel monitor 接口，第三方渠道无数据 → 恒灰，符合"无则灰"语义）
  * - 下拉结构：
@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '@/store/useStore'
 import { fmtTokens } from '@/utils/format'
 import type { ModelOption, QuotaData } from '@/types/messages'
+import { PackageIcon } from 'lucide-react'
 import { ModelIcon } from './ModelIcon'
 import { PlanBadge, VisionBadge } from './PlanBadge'
 import '../styles/input-box.less'
@@ -78,7 +79,6 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
   const messages = useStore((s) => s.messages)
   const refreshModels = useStore((s) => s.refreshModels)
   const modelsRefreshing = useStore((s) => s.modelsRefreshing)
-  const quota = useStore((s) => s.quota)
   const [open, setOpen] = useState(false)
   /** 点击固定展开的子菜单渠道（再点同一行收起）；hoverChannel 优先级更高 */
   const [pinnedChannel, setPinnedChannel] = useState<string | null>(null)
@@ -249,10 +249,9 @@ export function ModelSelect({ currentModel, onSelect, disabled = false, onManage
         }}
         onMouseLeave={() => setHovered(false)}
       >
-        {/* 用量环 ◎：quota 有数据按剩余%取色，无数据灰（官方客户端同位元素）*/}
-        <svg className="model-quota-ring" width={13} height={13} viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="5.5" fill="none" stroke={quotaRingColor(quota)} strokeWidth="2" />
-        </svg>
+        {/* 官方 ModelConfigSelect 触发器图标：PackageIcon size-4（2.0.5 源码对齐，
+            替换旧截图目测的 ◎ 用量环——官方模型触发器无环，用量环在 ContextRing）*/}
+        <PackageIcon className="model-trigger-icon" size={16} aria-hidden="true" />
         <span
           className={`selector-button-text ${!hasModel ? 'selector-button-text--placeholder' : ''} ${
             hasModel && displayName && /[a-z]/.test(displayName) && !/[A-Z]/.test(displayName)

@@ -9,6 +9,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TerminalIcon } from 'lucide-react'
+import { sendToJava } from '@/ipc/bridge'
 import '../styles/header.less'
 import { ConfirmDialog } from './ConfirmDialog'
 import { BackgroundTasksHeaderButton } from './BackgroundTasksPanel'
@@ -93,6 +95,14 @@ export function ChatHeader({
         <DwfRunsHeaderButton />
         <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
           <span className="codicon codicon-search" />
+        </button>
+        {/* 终端入口（官方底部=终端面板，默认收起；插件形态等价物=唤起 IDE 原生终端） */}
+        <button
+          className="icon-button"
+          onClick={() => sendToJava({ op: 'openTerminal' })}
+          data-tooltip={t('app.status.openTerminal')}
+        >
+          <TerminalIcon size={16} />
         </button>
         <button className="icon-button" onClick={onOpenSettings} data-tooltip={t('chat.header.settings')}>
           <span className="codicon codicon-settings-gear" />

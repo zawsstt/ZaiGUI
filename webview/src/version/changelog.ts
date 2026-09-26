@@ -23,6 +23,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.0.4",
+    "date": "2026-09-26",
+    "zh": {
+      "sections": [
+        {
+          "title": "重构（使用统计页对齐官方双 tab）",
+          "items": [
+            "**页头双 tab**（官方 SettingsUsageProviderTabs）：「应用用量 / 个人套餐」SegmentPill 切换——应用用量=活跃度五格+Token 活动热力图+用量趋势；个人套餐=剩余额度卡+凭证提示",
+            "热力图移除「较少→较多」图例（官方当前源码已不渲染，词条在但无组件引用）"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Restyle (usage stats aligned to official two-tab layout)",
+          "items": [
+            "Header tabs \"App usage / Personal plan\" (official SegmentPill style) — app usage hosts activity strip, Token heatmap and trends; personal plan hosts quota cards and credential hint",
+            "Heatmap legend removed (no longer rendered in official source)"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.0.3",
     "date": "2026-09-26",
     "zh": {

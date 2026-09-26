@@ -35,7 +35,6 @@ import { parseTodos, parseAgents, parseFileChanges, mergeAgentItems } from '@/ut
 import { isHiddenSyntheticMessage } from '@/utils/parseNotification'
 import { mergeTurnMessages } from '@/utils/mergeTurnMessages'
 import { getPersisted, setPersisted, removePersisted, entriesWithPrefix, KV_HYDRATED_EVENT } from '@/utils/persist'
-import { readStatusPanelConfig, writeStatusPanelConfig } from '@/utils/statusPanelConfig'
 import { addSteerMarkers, readSteerMarkers } from '@/utils/steerMarkers'
 import { readEnhanceConfig } from '@/utils/enhanceConfig'
 import { sameModel } from '@/utils/modelChoice'
@@ -856,7 +855,6 @@ interface StoreState {
   memoryToggling: boolean
 
   // 底部状态栏（任务/子代理/文件）折叠态：即时 UI 偏好不持久化（与 cc-gui 一致，重载回展开）
-  statusPanelCollapsed: boolean
 
   // AskUserQuestion 应答时刻（callID → 用户在弹窗点确认/取消的本地时钟）：
   // 服务端落库该工具 end-start≈4ms（等待用户在 interaction 层），快照落地时
@@ -1210,8 +1208,6 @@ interface StoreState {
   createMemoryFile: (path: string) => void
   /** 切换「工作区记忆」开关（新会话生效）*/
   setMemoryEnabled: (enabled: boolean) => void
-  /** 切换底部状态栏折叠态（输入框工具条按钮与状态栏本体共享）*/
-  toggleStatusPanel: () => void
   /** 记录 AskUserQuestion 应答时刻（弹窗确认/取消时调用，补工具卡真实耗时）*/
   recordAskUserAnswered: () => void
   /** 拉取浏览器设置快照（设置视图「浏览器」条目）*/
@@ -1571,7 +1567,6 @@ export const useStore = create<StoreState>((set, get) => ({
   memoryError: null,
   memoryEnabled: null,
   memoryToggling: false,
-  statusPanelCollapsed: readStatusPanelConfig().collapsed,
   askAnsweredAt: {},
   askAskedAt: {},
 
@@ -1689,9 +1684,6 @@ export const useStore = create<StoreState>((set, get) => ({
       // node 测试环境的 window mock 无 addEventListener，一并防护
       if (typeof window.addEventListener === 'function') {
         window.addEventListener(KV_HYDRATED_EVENT, () => set({ steeredMessageIds: readSteerMarkers() }))
-        // 状态栏折叠态迟水合兜底：生产 origin 每次重启变化，store 初值读到的
-        // localStorage 为空（默认展开）——注入写回完成后用权威值校正
-        window.addEventListener(KV_HYDRATED_EVENT, () => set({ statusPanelCollapsed: readStatusPanelConfig().collapsed }))
       }
       window.onEnvStatusChanged = (status: EnvStatus) => set({ envStatus: status })
       // IDE 广播：其他标签切换 provider 启用/禁用后多标签同步（Panel broadcastModelChanges）。
@@ -2742,14 +2734,6 @@ export const useStore = create<StoreState>((set, get) => ({
     if (get().memoryToggling) return
     set({ memoryToggling: true, memoryError: null })
     sendToJava({ op: 'setMemoryEnabled', enabled })
-  },
-
-  toggleStatusPanel: () => {
-    const collapsed = !get().statusPanelCollapsed
-    set({ statusPanelCollapsed: collapsed })
-    // 持久化（写 kv 通道：localStorage 即时 + 去抖回存 PropertiesComponent，
-    // 新标签水合读最新值）
-    writeStatusPanelConfig({ collapsed })
   },
 
   recordAskUserAnswered: () => {

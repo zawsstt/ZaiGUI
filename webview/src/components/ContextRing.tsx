@@ -113,11 +113,13 @@ export function ContextRing() {
     }
   }
 
+  /* 官方 ChatContextUsage 几何（chat-input-toolbar/contextUsage.tsx）：
+     viewBox 24、r=10、strokeWidth=4、rotate(-90)、linecap round；
+     底环 opacity .25 / 进度环 opacity .7，均 currentColor（单色不分档）。
+     渲染尺寸 14 = 官方 size-3.5 */
   const size = 14
-  const stroke = 1.5
-  const radius = (size - stroke) / 2
-  const center = size / 2
-  const circumference = 2 * Math.PI * radius
+  const R = 10
+  const circumference = 2 * Math.PI * R
   const strokeOffset = circumference * (1 - percentage / 100)
 
   return (
@@ -129,15 +131,16 @@ export function ContextRing() {
         onMouseLeave={() => setHovered(false)}
         data-tip={t('usage.context.titleUsage')}
       >
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx={center} cy={center} r={radius} fill="none" stroke="var(--border-primary)" strokeWidth={stroke} />
+        <svg width={size} height={size} viewBox="0 0 24 24" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+          <circle cx={12} cy={12} r={R} fill="none" stroke="currentColor" strokeWidth={4} opacity={0.25} />
           <circle
-            cx={center}
-            cy={center}
-            r={radius}
+            cx={12}
+            cy={12}
+            r={R}
             fill="none"
-            stroke={color}
-            strokeWidth={stroke}
+            stroke="currentColor"
+            strokeWidth={4}
+            opacity={0.7}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={strokeOffset}

@@ -187,9 +187,6 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
   const steerPending = useStore((s) => s.steerPending)
   // 撤回引导（chip ✕）：v4 deleteQueueItem 撤销在途注入/服务端队列条目
   const cancelSteer = useStore((s) => s.cancelSteer)
-  // 底部状态栏折叠开关（工具条右侧按钮，收起/展开 StatusPanel 本体）
-  const statusPanelCollapsed = useStore((s) => s.statusPanelCollapsed)
-  const toggleStatusPanel = useStore((s) => s.toggleStatusPanel)
   useEffect(() => {
     resetNav()
     setGhostSuffix('')
@@ -1603,16 +1600,8 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
           </div>
           <ContextRing />
           <AgentSelect onManage={onOpenAgentSettings} disabled={disabled} />
-          {/* 状态栏收起/展开：显示中显 chevron-down、隐藏中显 chevron-up（用户定稿）；
-              推到工具条最右，气泡右对齐防溢出裁剪 */}
-          <button
-            type="button"
-            className="context-tool-btn tip-align-right input-box-topbar__status-toggle"
-            onClick={toggleStatusPanel}
-            data-tip={statusPanelCollapsed ? t('input.statusPanel.show') : t('input.statusPanel.hide')}
-          >
-            <span className={`codicon codicon-chevron-${statusPanelCollapsed ? 'up' : 'down'}`} />
-          </button>
+          {/* 2.0.5：StatusPanel（cc-gui 遗产底部统计条）随官方形态拆除——官方底部无常驻条，
+              任务/子代理在消息流工具卡；此折叠开关随之移除 */}
           {/* 定时任务弹窗挂在附件栏（topbar）内：底部锚在附件栏顶部之上，不遮输入框编辑区；
               原生日历向下展开不会被 webview 顶部裁切 */}
           {scheduleOpen && (

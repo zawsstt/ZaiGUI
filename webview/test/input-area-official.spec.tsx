@@ -80,21 +80,18 @@ describe('用量环取色（quotaRingColor）', () => {
   })
 })
 
-describe('模型触发器用量环', () => {
-  it('环色跟随 store quota 剩余%', () => {
+describe('模型触发器图标（2.0.5 官方对齐：PackageIcon，无用量环）', () => {
+  it('有 quota 数据 → 触发器为 PackageIcon，旧用量环不存在', () => {
     useStore.setState({ quota: { limits: [{ percentage: 80 }] } })
     const { container } = render(<ModelSelect currentModel={{ modelId: 'GLM-5.3', providerId: 'p1' }} onSelect={() => {}} />)
-    const circle = container.querySelector('.model-quota-ring circle') as SVGCircleElement
-    expect(circle).toBeTruthy()
-    expect(circle.getAttribute('stroke')).toBe('#45b881')
-    expect(circle.getAttribute('stroke-width')).toBe('2')
-    expect(circle.getAttribute('r')).toBe('5.5')
+    expect(container.querySelector('.model-trigger-icon')).toBeTruthy()
+    expect(container.querySelector('.model-quota-ring')).toBeNull()
   })
 
-  it('无 quota 数据 → 灰环', () => {
+  it('无 quota 数据 → 触发器仍为 PackageIcon（环语义已移交 ContextRing）', () => {
     const { container } = render(<ModelSelect currentModel={{ modelId: 'GLM-5.3', providerId: 'p1' }} onSelect={() => {}} />)
-    const circle = container.querySelector('.model-quota-ring circle') as SVGCircleElement
-    expect(circle.getAttribute('stroke')).toBe('#6b6b68')
+    expect(container.querySelector('.model-trigger-icon')).toBeTruthy()
+    expect(container.querySelector('.model-quota-ring')).toBeNull()
   })
 })
 

@@ -6,6 +6,19 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.0.5] - 2026-09-26
+
+中文:
+### 重构（移除 cc-gui 遗产 · 官方底部形态）
+- **拆除底部任务/子代理统计条**（cc-gui 遗产）：官方客户端底部无常驻状态条——任务进度在消息流待办卡、子代理在消息流工具卡、文件改动在变更摘要卡（均已有）；终端入口移至顶栏（联动 IDE 原生终端，对应官方底部终端面板）
+- **模型触发器换官方 PackageIcon**：官方模型菜单触发器没有用量环（旧 ◎ 环系截图目测误植，已移除）
+- **上下文用量环官方几何**：r=10/描边 4/圆端帽/单色双透明度（0.25 底环 + 0.7 进度环，currentColor），悬停面板保留构成明细与套餐额度
+English:
+### Restyle (cc-gui legacy removed · official bottom shape)
+- Removed the bottom task/subagent stats strip (cc-gui legacy) — the official client has no persistent bottom bar; task progress, subagents and file changes live in message-stream tool cards; terminal entry moved to the header
+- Model trigger switched to the official PackageIcon (the old ring was a screenshot misread)
+- Context ring rebuilt with official geometry (r=10 / stroke 4 / round cap / single-color dual opacity); hover panel keeps breakdown and plan quota
+
 ## [2.0.4] - 2026-09-26
 
 中文:

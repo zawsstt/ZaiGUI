@@ -23,6 +23,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.0.6",
+    "date": "2026-09-26",
+    "zh": {
+      "sections": [
+        {
+          "title": "新增（官方形态补全）",
+          "items": [
+            "**模型用量环形图**（应用用量 tab 第四张图）：官方 AppUsageModelUsagePieChart 同构——donut（内径 56%/外径 86%/段间 2°）+ 中心总量 + 右侧图例（色块/模型名/占比/tokens）；top6 之外合并「其他」，SVG 自绘零 recharts 依赖",
+            "**模型设置双栏页**：官方 SectionLayout/Navigation 形态——左栏供应商导航（「智谱」/「自定义供应商」分组、状态点绿/黄、选中态、底部添加供应商）+ 右栏既有管理内容；点选供应商过滤右栏，「全部」恢复平铺"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Added (official shape completion)",
+          "items": [
+            "Model usage donut chart (fourth card on the App usage tab): official geometry donut with center total and legend list, top-6 models plus \"Other\", hand-drawn SVG",
+            "Models settings dual-pane: official navigation sidebar (Z.ai / Custom provider groups with status dots and selection) filtering the existing management pane, \"All\" restores the flat list"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.0.5",
     "date": "2026-09-26",
     "zh": {

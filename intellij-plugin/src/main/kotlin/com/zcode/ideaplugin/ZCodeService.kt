@@ -39,6 +39,15 @@ interface ZCodeService {
      */
     var proxyRestartPending: Boolean
 
+    /** 手机远控查看（2.1.0 局域网直连版）：启动并返回手机 URL（含 token）；失败 null */
+    fun startRemoteView(): String?
+
+    /** 停止手机远控查看服务 */
+    fun stopRemoteView()
+
+    /** 手机远控查看是否在运行 */
+    fun isRemoteViewRunning(): Boolean
+
     /** 关闭客户端 */
     fun shutdown()
 

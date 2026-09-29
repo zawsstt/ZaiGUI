@@ -34,6 +34,7 @@ import { ChangelogDialog, CHANGELOG_LAST_SEEN_KEY } from '@/components/Changelog
 import { EnvBanner } from '@/components/EnvBanner'
 import { HookTrustReviewDialog } from '@/components/HookTrustReviewDialog'
 import { SidePaneHost } from '@/components/shell/SidePaneHost'
+import { RemoteViewDialog } from '@/components/RemoteViewDialog'
 import { sendToJava, isInJcef } from '@/ipc/bridge'
 import { getPersisted, setPersisted, isKvHydrated, KV_HYDRATED_EVENT, KV_DISABLED_EVENT } from '@/utils/persist'
 import { extractTitleExcerpt } from '@/utils/titleExcerpt'
@@ -109,6 +110,9 @@ export default function App() {
 
   // 会话内搜索面板
   const [searchOpen, setSearchOpen] = useState(false)
+
+  // 手机远控查看二维码弹窗
+  const [remoteViewOpen, setRemoteViewOpen] = useState(false)
 
   // Esc 关闭设置覆盖层（输入态不拦；弹窗类由各自组件处理）
   useEffect(() => {
@@ -294,6 +298,7 @@ export default function App() {
           onNewTab={() => sendToJava({ op: 'createTab' })}
           onOpenBrowser={() => sendToJava({ op: 'toggleBrowserPane' })}
           onSearch={() => setSearchOpen(true)}
+          onOpenRemoteView={() => setRemoteViewOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
           onTitleChange={(tt) => {
             if (currentSessionId) renameSession(currentSessionId, tt)
@@ -453,6 +458,9 @@ export default function App() {
       <MarkdownPreviewDialog />
       {/* AskUserQuestion 回看弹窗（消息流「询问用户」工具卡点击，只读回看问题与已选答案）*/}
       <AskUserReviewDialog />
+      {/* 手机远控查看二维码弹窗 */}
+      {remoteViewOpen && <RemoteViewDialog onClose={() => setRemoteViewOpen(false)} />}
+
       {/* 版本更新弹窗（条件渲染：每次打开从最新版页开始；关闭即记已读当前版本）*/}
       {changelogOpen && (
         <ChangelogDialog

@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TerminalIcon } from 'lucide-react'
+import { TerminalIcon, SmartphoneIcon } from 'lucide-react'
 import { sendToJava } from '@/ipc/bridge'
 import '../styles/header.less'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -28,6 +28,8 @@ interface Props {
   /** 浏览器开关：展开/收起本会话内嵌浏览器分栏（AI browser-use 也用它）*/
   onOpenBrowser: () => void
   onSearch: () => void
+  /** 手机远控查看二维码弹窗（官方 Remote Control 的局域网直连替代） */
+  onOpenRemoteView: () => void
   /** 设置覆盖层入口（2.0.1 回归顶栏：侧栏底部入口可发现性差，且侧栏可折叠） */
   onOpenSettings: () => void
   onTitleChange: (newTitle: string) => void
@@ -48,6 +50,7 @@ export function ChatHeader({
   onNewTab,
   onOpenBrowser,
   onSearch,
+  onOpenRemoteView,
   onOpenSettings,
   onTitleChange,
   onRegenerateTitle,
@@ -95,6 +98,14 @@ export function ChatHeader({
         <DwfRunsHeaderButton />
         <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
           <span className="codicon codicon-search" />
+        </button>
+        {/* 手机远控查看（官方 Remote Control 的局域网直连替代） */}
+        <button
+          className="icon-button"
+          onClick={onOpenRemoteView}
+          data-tooltip={t('remoteView.title')}
+        >
+          <SmartphoneIcon size={16} />
         </button>
         {/* 终端入口（官方底部=终端面板，默认收起；插件形态等价物=唤起 IDE 原生终端） */}
         <button

@@ -2046,6 +2046,10 @@ flowchart LR
       return { op: 'revealedInFileManager' }
     case 'openTerminal':
       return { op: 'terminalOpened' }
+    case 'remoteViewStart':
+      return { op: 'remoteViewStarted', url: 'http://192.168.1.10:53912/?t=mock' }
+    case 'remoteViewStop':
+      return { op: 'remoteViewStopped' }
     case 'setMemoryEnabled':
       return { op: 'memoryEnabledChanged', enabled: req.enabled }
     case 'listSkills':

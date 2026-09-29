@@ -307,3 +307,120 @@ body {
   right: 0;
   transform: none;
 }
+
+/* ============ 手机远控查看二维码弹窗（2.1.0） ============ */
+
+.remote-view-dialog {
+  width: min(320px, calc(100vw - 48px));
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+  }
+
+  &__title {
+    font-size: var(--fs-section-title);
+    font-weight: 600;
+  }
+
+  &__qr-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 8px;
+    background: #ffffff;
+    border-radius: 8px;
+  }
+
+  &__qr {
+    display: block;
+  }
+
+  &__hint {
+    font-size: var(--fs-hint);
+    color: var(--text-tertiary);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  &__url-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-secondary);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+
+  &__url {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__copy {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-tertiary);
+    cursor: pointer;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  &__stop,
+  &__close {
+    height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 6px;
+    font-size: var(--fs-body);
+    cursor: pointer;
+  }
+
+  &__stop {
+    background: transparent;
+    color: var(--status-error);
+  }
+
+  &__close {
+    background: var(--button-primary);
+    color: #fff;
+  }
+
+  &__loading,
+  &__error {
+    padding: 16px 0;
+    text-align: center;
+    font-size: var(--fs-body);
+    color: var(--text-tertiary);
+  }
+
+  &__error {
+    color: var(--status-error);
+  }
+}

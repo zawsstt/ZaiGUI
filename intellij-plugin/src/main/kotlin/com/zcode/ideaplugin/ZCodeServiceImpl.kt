@@ -395,7 +395,37 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
 
     override fun isStarted(): Boolean = client?.isAlive() == true
 
+    // ============ 手机远控查看（2.1.0 局域网直连版，官方 Remote Control 的本地替代） ============
+
+    @Volatile
+    private var remoteViewServer: com.zcode.ideaplugin.ui.ZCodeRemoteViewServer? = null
+
+    override fun startRemoteView(): String? {
+        if (remoteViewServer?.isRunning() == true) return remoteViewServer?.publicUrl()
+        val s = com.zcode.ideaplugin.ui.ZCodeRemoteViewServer(
+            clientProvider = {
+                val c = getClient()
+                object : com.zcode.ideaplugin.ui.RemoteViewDataProvider.Provider {
+                    override fun listSessions() = c.listSessions(project.basePath, includeArchived = false, limit = 200)
+                    override fun resumeSession(sessionId: String) { c.resumeSession(sessionId) }
+                    override fun messages(sessionId: String) = c.messages(sessionId)
+                }
+            },
+        )
+        val url = s.start() ?: return null
+        remoteViewServer = s
+        return url
+    }
+
+    override fun stopRemoteView() {
+        remoteViewServer?.stop()
+        remoteViewServer = null
+    }
+
+    override fun isRemoteViewRunning(): Boolean = remoteViewServer?.isRunning() == true
+
     override fun shutdown() {
+        stopRemoteView()
         lock.withLock {
             client?.close()
             client = null

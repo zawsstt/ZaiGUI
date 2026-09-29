@@ -872,6 +872,10 @@ interface StoreState {
     browserControlEnabled: boolean
     pluginInstalled: boolean
   } | null
+  /** 手机远控查看：服务 URL（含 token，即接入凭证）；null=未启动 */
+  remoteViewUrl: string | null
+  /** 手机远控查看：启动失败原因（remoteViewStarted 应答 error） */
+  remoteViewError: string | null
   /** 清理/概览请求在途（防重复点击；含失败回滚窗口）*/
   browserBusy: 'cache' | 'all' | 'overview' | null
   browserError: string | null
@@ -1571,6 +1575,8 @@ export const useStore = create<StoreState>((set, get) => ({
   askAskedAt: {},
 
   browserConfig: null,
+  remoteViewUrl: null,
+  remoteViewError: null,
   browserBusy: null,
   browserError: null,
   browserCleared: null,
@@ -5176,6 +5182,15 @@ export function handleResponse(
         browserControlEnabled: msg.browserControlEnabled,
         pluginInstalled: msg.pluginInstalled,
       } })
+      break
+
+    case 'remoteViewStarted':
+      // 手机远控查看（2.1.0 局域网直连版）：Kotlin 侧服务已起，URL 即接入凭证
+      set({ remoteViewUrl: msg.url ?? null, remoteViewError: msg.error ?? null })
+      break
+
+    case 'remoteViewStopped':
+      set({ remoteViewUrl: null, remoteViewError: null })
       break
 
     case 'browserDataCleared':

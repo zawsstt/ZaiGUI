@@ -164,5 +164,12 @@
       "noAlways": "Dynamic workflows ask for confirmation on every run — no \"remember\" option"
     }
   },
-  "residentPoolWarning": "Many sessions opened — nearing the server's slot limit (16). Opened sessions never auto-release; older ones may fail to load. Restart the IDE to free slots"
+  "residentPoolWarning": "Many sessions opened — nearing the server's slot limit (16). Opened sessions never auto-release; older ones may fail to load. Restart the IDE to free slots",
+  "remoteView": {
+    "title": "Remote view on phone",
+    "hint": "Connect your phone to the same Wi-Fi, then scan or open the URL below to watch live progress (read-only)",
+    "starting": "Starting service…",
+    "startFailed": "Start failed: {{error}}",
+    "stop": "Stop service"
+  }
 }

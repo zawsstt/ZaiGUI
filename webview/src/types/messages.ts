@@ -742,6 +742,8 @@ export type JavaRequest =  | { op: 'askUserPendingState' }
   | { op: 'revealInFileManager'; path: string }
   /** 打开/激活 IDE 原生终端工具窗（底部状态条终端按钮，官方底部面板的混合决策落点）*/
   | { op: 'openTerminal' }
+  | { op: 'remoteViewStart' }
+  | { op: 'remoteViewStop' }
   /** 切换「工作区记忆」开关（写 ~/.zcode/v2/setting.json，与 ZCode 客户端共用）*/
   | { op: 'setMemoryEnabled'; enabled: boolean }
   /** 浏览器设置快照（控制开关/插件安装态）*/
@@ -1551,6 +1553,8 @@ export type JavaResponse =
   | { op: 'memoryFileCreated'; path: string }
   | { op: 'revealedInFileManager' }
   | { op: 'terminalOpened' }
+  | { op: 'remoteViewStarted'; url?: string; error?: string }
+  | { op: 'remoteViewStopped' }
   /** op=searchMemoryFiles 的响应（query 回带：前端对齐丢弃乱序应答）*/
   | { op: 'memorySearchResults'; query: string; results: MemorySearchHitInfo[] }
   /** 浏览器设置快照（op=browserConfig 的响应）*/

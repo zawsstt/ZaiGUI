@@ -1,6 +1,6 @@
 {
   "name": "zcode-webview",
-  "version": "2.0.6",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "ZCode IDEA 插件的 JCEF webview（cc-gui 风格 React UI）",
@@ -24,6 +24,7 @@
     "marked": "^15.0.12",
     "marked-highlight": "^2.2.4",
     "mermaid": "^11.16.1",
+    "qrcode": "^1.5.4",
     "radix-ui": "^1.6.7",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -36,6 +37,7 @@
     "@tailwindcss/vite": "^4.2.2",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.4",

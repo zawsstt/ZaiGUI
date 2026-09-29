@@ -162,5 +162,12 @@
       "scriptToggle": "腳本（{{count}} 行）",
       "noAlways": "動態工作流每次執行都需確認，無「記住」選項"
     }
+  },
+  "remoteView": {
+    "title": "手機遠端檢視",
+    "hint": "手機連接同一 Wi-Fi，掃碼或瀏覽器開啟以下網址即可即時查看工作進度（唯讀）",
+    "starting": "正在啟動服務…",
+    "startFailed": "啟動失敗：{{error}}",
+    "stop": "停止服務"
   }
 }

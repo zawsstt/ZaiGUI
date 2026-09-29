@@ -859,6 +859,18 @@ if (!window.__ZCODE_LOG_HOOK__) {
                         "searchMemoryFiles" -> handleSearchMemoryFiles(msg)
                         "revealInFileManager" -> handleRevealInFileManager(msg)
                         "openTerminal" -> handleOpenTerminal()
+                        "remoteViewStart" -> {
+                            // 手机远控查看：启动局域网服务，URL 回传 webview 出二维码
+                            val url = project.zCodeService().startRemoteView()
+                            buildJsonObject {
+                                put("op", "remoteViewStarted")
+                                if (url != null) put("url", url) else put("error", "start failed (see idea.log)")
+                            }
+                        }
+                        "remoteViewStop" -> {
+                            project.zCodeService().stopRemoteView()
+                            buildJsonObject { put("op", "remoteViewStopped") }
+                        }
                         "createMemoryFile" -> handleCreateMemoryFile(msg)
                         "setMemoryEnabled" -> handleSetMemoryEnabled(msg)
                         "getProxyConfig" -> handleGetProxyConfig()

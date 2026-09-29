@@ -6,6 +6,15 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.1.0] - 2026-09-30
+
+中文:
+### 新增
+- **手机远控查看**（官方 Remote Control 的局域网直连替代）：官方扫码远控依赖 z.ai 云端中继（未开源，不可移植），本版以本地 HTTP+SSE 等效替代——顶栏手机图标出二维码，手机连同一 Wi-Fi 扫码/输 URL 即可实时查看任务列表与会话进度流（3 秒刷新，只读）。随机端口 + 一次性 token 鉴权，可随时停止服务
+English:
+### Added
+- **Remote view on phone** (LAN-direct replacement for the official cloud-relay Remote Control): a phone icon in the header shows a QR code; scanning or opening the URL from a phone on the same Wi-Fi streams the task list and live conversation progress (3s refresh, read-only). Random port with one-time token auth; service can be stopped at any time
+
 ## [2.0.6] - 2026-09-26
 
 中文:

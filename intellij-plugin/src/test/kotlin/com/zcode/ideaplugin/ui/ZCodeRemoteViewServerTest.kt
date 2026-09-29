@@ -1,0 +1,149 @@
+package com.zcode.ideaplugin.ui
+
+import com.zcode.ideaplugin.protocol.model.SessionInfo
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * ZCodeRemoteViewServer 协议级测试（2.1.0）：token 鉴权 / H5 / sessions /
+ * SSE 首 tick（任务列表 + 会话 digest）/ stop 关停。数据源用窄接口 fake。
+ */
+class ZCodeRemoteViewServerTest {
+
+    private var server: ZCodeRemoteViewServer? = null
+
+    @AfterEach
+    fun tearDown() {
+        server?.stop()
+    }
+
+    private val fakeProvider = RemoteViewDataProvider {
+        object : RemoteViewDataProvider.Provider {
+            override fun listSessions() = listOf(
+                SessionInfo(sessionId = "sess_a", title = "修复登录", status = "running", updatedAt = 1700000000000),
+                SessionInfo(sessionId = "sess_b", title = "写周报", status = "idle", updatedAt = 1700000000001),
+            )
+
+            override fun resumeSession(sessionId: String) {
+                // fake：冷会话 resume 直接成功
+            }
+
+            override fun messages(sessionId: String): JsonArray {
+                if (sessionId != "sess_a") return buildJsonArray { }
+                return buildJsonArray {
+                    add(buildJsonObject {
+                        put("info", buildJsonObject { put("role", "user") })
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("type", "text"); put("text", "帮我修复登录 bug") })
+                        })
+                    })
+                    add(buildJsonObject {
+                        put("info", buildJsonObject { put("role", "assistant") })
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("type", "text"); put("text", "正在排查 AuthController") })
+                        })
+                    })
+                }
+            }
+        }
+    }
+
+    /** 起服务并回传 (base, token) */
+    private fun startServer(block: (String, String) -> Unit) {
+        val s = ZCodeRemoteViewServer(clientProvider = fakeProvider)
+        val url = s.start()
+        assertNotNull(url, "server should start")
+        server = s
+        val base = url!!.substringBefore("?").removeSuffix("/") // 去尾斜杠：拼接 /api/* 时避免 // 被 URI 解析成 authority
+        val token = url.substringAfter("t=")
+        block(base, token)
+    }
+
+    private fun httpGet(url: String): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 3000
+        conn.readTimeout = 3000
+        val code = conn.responseCode
+        val body = if (code in 200..299) conn.inputStream.bufferedReader().readText() else ""
+        conn.disconnect()
+        return code to body
+    }
+
+    /** 读 SSE 首条满足条件的 data 行 */
+    private fun readSseLine(url: String, match: (String) -> Boolean): String? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 3000
+        conn.readTimeout = 10000
+        if (conn.responseCode != 200) return null
+        val reader = BufferedReader(InputStreamReader(conn.inputStream))
+        val deadline = System.currentTimeMillis() + 8000
+        try {
+            while (System.currentTimeMillis() < deadline) {
+                val l = reader.readLine() ?: break
+                if (l.startsWith("data: ") && match(l)) return l
+            }
+        } finally {
+            runCatching { conn.disconnect() }
+        }
+        return null
+    }
+
+    @Test
+    fun `token 鉴权 - 错 token 401 对 token 200`() {
+        startServer { base, token ->
+            val (pageCode, page) = httpGet(base)
+            assertEquals(200, pageCode)
+            assertTrue(page.contains("ZaiGUI"), "H5 should render")
+            val (badCode, _) = httpGet("$base/api/sessions?t=deadbeef")
+            assertEquals(401, badCode)
+            val (okCode, body) = httpGet("$base/api/sessions?t=$token")
+            assertEquals(200, okCode)
+            assertTrue(body.contains("修复登录"), "sessions payload should contain fake task")
+        }
+    }
+
+    @Test
+    fun `SSE 首 tick - 携带任务列表`() {
+        startServer { base, token ->
+            val line = readSseLine("$base/api/events?t=$token") { it.contains("写周报") }
+            assertNotNull(line, "should receive first SSE tick with session list")
+        }
+    }
+
+    @Test
+    fun `open 会话后 digest 携带消息文本`() {
+        startServer { base, token ->
+            val conn = URL("$base/api/open?t=$token").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.outputStream.use { it.write("""{"sessionId":"sess_a"}""".toByteArray()) }
+            assertEquals(200, conn.responseCode)
+            conn.disconnect()
+            val line = readSseLine("$base/api/events?t=$token") { it.contains("session") }
+            assertNotNull(line, "should receive session digest tick")
+            assertTrue(line!!.contains("正在排查"), "digest should carry assistant text")
+        }
+    }
+
+    @Test
+    fun `stop 后端口关闭`() {
+        startServer { base, _ ->
+            server!!.stop()
+            val conn = URL(base).openConnection() as HttpURLConnection
+            conn.connectTimeout = 1500
+            val threw = runCatching { conn.responseCode }.isFailure
+            assertTrue(threw, "connection should fail after stop")
+        }
+    }
+}

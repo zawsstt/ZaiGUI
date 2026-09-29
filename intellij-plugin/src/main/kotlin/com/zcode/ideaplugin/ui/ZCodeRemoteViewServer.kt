@@ -198,7 +198,7 @@ class ZCodeRemoteViewServer(
         ex.sendResponseHeaders(200, 0)
         val out = ex.responseBody
         var ticks = 0
-        while (server != null && ticks < 60 * 30) { // 最长 30 分钟自动收尾（手机刷新页面即重连）
+        while (server != null && ticks < 90 * 30) { // 1s tick，最长 30 分钟自动收尾（手机刷新页面即重连）
             val payload = buildJsonObject {
                 put("type", "tick")
                 put("sessions", sessionsJson())
@@ -206,7 +206,7 @@ class ZCodeRemoteViewServer(
             }.toString()
             out.write("data: $payload\n\n".toByteArray())
             out.flush()
-            Thread.sleep(3000)
+            Thread.sleep(1000)
             ticks++
         }
         runCatching { ex.close() }
@@ -229,37 +229,115 @@ class ZCodeRemoteViewServer(
         }
     }
 
-    /** 选中会话进度摘要：resume（冷会话）+ 读消息，取最近 20 条文本段（user/assistant），只读 */
+    /**
+     * 选中会话结构化投影（2.1.2：缩小版会话流，替代纯文本摘要）：
+     * - 条目 kind：text（用户/助手文本）/ reasoning（思考）/ tool（工具步骤，
+     *   label 按工具语义化：Bash=命令、Read/Write/Edit=文件名、Agent=子代理描述、
+     *   TodoWrite=任务清单带 todos 数组）
+     * - phase：executing（有 pending/running 工具）/ thinking（运行中但无活动工具）/
+     *   idle；todo 为最后一次 TodoWrite 的清单快照（顶层快捷引用）
+     * - 最近 40 条条目，text 截 600 字、reasoning 截 200 字
+     */
     private fun sessionDigest(sessionId: String): JsonObject {
         val client = runCatching { clientProvider.invoke() }.getOrNull()
             ?: return buildJsonObject { put("error", "app-server not ready") }
         return try {
             runCatching { client.resumeSession(sessionId) }
             val msgs: JsonArray = client.messages(sessionId)
-            val rows = buildJsonArray {
-                val all = msgs.map { it.jsonObject }
-                for (m in all.takeLast(20)) {
-                    val info = m["info"]?.jsonObject ?: continue
-                    val role = info["role"]?.jsonPrimitive?.contentOrNull ?: continue
-                    val parts = m["parts"]?.jsonArray ?: continue
-                    val texts = parts.mapNotNull { p ->
-                        val po = p.jsonObject
-                        val type = po["type"]?.jsonPrimitive?.contentOrNull
-                        if (type == "text") po["text"]?.jsonPrimitive?.contentOrNull else null
-                    }.filter { it.isNotBlank() }
-                    if (texts.isEmpty()) continue
-                    add(buildJsonObject {
-                        put("role", role)
-                        put("text", texts.joinToString("\n").take(600))
-                    })
+            val entries = mutableListOf<JsonObject>()
+            var lastTodos: JsonArray? = null
+            var hasActiveTool = false
+            for (m in msgs.map { it.jsonObject }.takeLast(24)) {
+                val info = m["info"]?.jsonObject ?: continue
+                val role = info["role"]?.jsonPrimitive?.contentOrNull ?: continue
+                val parts = m["parts"]?.jsonArray ?: continue
+                for (p in parts) {
+                    val po = p.jsonObject
+                    when (po["type"]?.jsonPrimitive?.contentOrNull) {
+                        "text" -> {
+                            val text = po["text"]?.jsonPrimitive?.contentOrNull?.trim()
+                            if (!text.isNullOrEmpty()) {
+                                entries += buildJsonObject {
+                                    put("kind", "text")
+                                    put("role", role)
+                                    put("text", text.take(600))
+                                }
+                            }
+                        }
+                        "reasoning" -> {
+                            val text = po["text"]?.jsonPrimitive?.contentOrNull?.trim()
+                            if (!text.isNullOrEmpty()) {
+                                entries += buildJsonObject {
+                                    put("kind", "reasoning")
+                                    put("text", text.take(200))
+                                }
+                            }
+                        }
+                        "tool" -> {
+                            val tool = po["tool"]?.jsonPrimitive?.contentOrNull ?: "?"
+                            val state = po["state"]?.jsonObject
+                            val status = state?.get("status")?.jsonPrimitive?.contentOrNull ?: "completed"
+                            if (status == "pending" || status == "running") hasActiveTool = true
+                            val input = state?.get("input") as? JsonObject
+                            val entry = buildJsonObject {
+                                put("kind", "tool")
+                                put("tool", tool)
+                                put("status", status)
+                                put("label", toolLabel(tool, input))
+                                // TodoWrite：清单条目快照（content/status）
+                                if (tool == "TodoWrite" && input != null) {
+                                    val todos = buildJsonArray {
+                                        (input["todos"] as? JsonArray)?.forEach { t ->
+                                            val to = t.jsonObject
+                                            add(buildJsonObject {
+                                                put("content", to["content"]?.jsonPrimitive?.contentOrNull ?: "")
+                                                put("status", to["status"]?.jsonPrimitive?.contentOrNull ?: "pending")
+                                            })
+                                        }
+                                    }
+                                    lastTodos = todos
+                                    put("todos", todos)
+                                }
+                            }
+                            entries += entry
+                        }
+                    }
                 }
+            }
+            // phase：执行中（活动工具）> 思考中（最后一条消息是 assistant 且会话在跑）> 空闲
+            val lastRole = msgs.lastOrNull()?.jsonObject?.get("info")?.jsonObject?.get("role")?.jsonPrimitive?.contentOrNull
+            val phase = when {
+                hasActiveTool -> "executing"
+                lastRole == "assistant" && msgs.lastOrNull()?.jsonObject?.get("parts")?.jsonArray
+                    ?.any { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "text" } != true -> "thinking"
+                else -> "idle"
             }
             buildJsonObject {
                 put("sessionId", sessionId)
-                put("messages", rows)
+                put("phase", phase)
+                put("entries", buildJsonArray { entries.takeLast(40).forEach { add(it) } })
+                lastTodos?.let { put("todo", it) }
             }
         } catch (e: Exception) {
             buildJsonObject { put("error", e.message ?: "read failed") }
+        }
+    }
+
+    /** 工具步骤的可读标签（手机端一行摘要） */
+    private fun toolLabel(tool: String, input: JsonObject?): String {
+        val p = input ?: return tool
+        fun s(k: String): String? = p[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        return when (tool) {
+            "Bash" -> s("command")?.lineSequence()?.first()?.take(60) ?: tool
+            "Read" -> s("file_path")?.substringAfterLast('/') ?: tool
+            "Write", "Edit" -> s("file_path")?.substringAfterLast('/') ?: tool
+            "Grep" -> s("pattern")?.take(30) ?: tool
+            "Glob" -> s("pattern")?.take(30) ?: tool
+            "Agent", "Task" -> s("description")?.take(50) ?: tool
+            "TodoWrite" -> "任务清单"
+            "WebSearch" -> s("query")?.take(40) ?: tool
+            "WebFetch" -> s("url")?.take(40) ?: tool
+            else -> tool
         }
     }
 
@@ -312,6 +390,30 @@ class ZCodeRemoteViewServer(
   .msg.user { background:#243a5c; }
   .msg .r { font-size:11px; color:var(--subtle); margin-bottom:4px; }
   .err { color:var(--accent); font-size:12px; padding:8px 0; }
+  /* phase 徽标（执行中/思考中） */
+  .phase { display:flex; align-items:center; gap:8px; font-size:12px; padding:6px 12px; margin-bottom:8px; border-radius:10px; background:var(--card); }
+  .phase.run { color:var(--accent); }
+  .phase.think { color:#a78bfa; }
+  .spin-dot { width:8px; height:8px; border-radius:99px; background:currentColor; animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:.3} 50%{opacity:1} }
+  /* 任务清单卡 */
+  .todo-card { background:var(--card); border-radius:12px; padding:10px 14px; margin-bottom:10px; }
+  .todo-head { font-size:12px; font-weight:600; color:var(--fg); margin-bottom:6px; }
+  .todo-item { display:flex; gap:8px; font-size:12px; padding:3px 0; color:var(--fg); }
+  .todo-item.done { color:var(--subtle); text-decoration:line-through; }
+  .todo-ic { flex-shrink:0; width:16px; text-align:center; color:var(--subtle); }
+  .todo-ic.now { color:var(--accent); }
+  /* 思考行 */
+  .reasoning { display:flex; gap:8px; align-items:baseline; font-size:12px; color:var(--subtle); padding:2px 4px; margin-bottom:4px; }
+  .rg-text { font-style:italic; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* 工具步骤行 */
+  .toolrow { display:flex; align-items:center; gap:8px; font-size:12px; padding:4px 4px 4px 10px; margin-bottom:3px; border-left:2px solid var(--border); color:var(--fg); font-family:ui-monospace,Consolas,monospace; }
+  .tr-st { flex-shrink:0; width:14px; text-align:center; }
+  .tr-st.ok { color:var(--ok); }
+  .tr-st.bad { color:#ff5c5c; }
+  .tr-st.run { color:var(--accent); animation:pulse 1s infinite; }
+  .tr-ic { flex-shrink:0; font-size:11px; }
+  .tr-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -343,8 +445,35 @@ class ZCodeRemoteViewServer(
     title.textContent = '会话进度';
     var html = '<span class="back" onclick="closeSession()">← 返回任务列表</span>';
     if(d.error){ html += '<div class="err">'+esc(d.error)+'</div>'; }
-    (d.messages||[]).forEach(function(m){ html += '<div class="msg '+m.role+'"><div class="r">'+(m.role==='user'?'我':'ZCode')+'</div>'+esc(m.text)+'</div>'; });
-    if(!(d.messages||[]).length && !d.error){ html += '<div class="tip">暂无文本内容</div>'; }
+    // phase 徽标（executing=执行中 / thinking=思考中 / idle）
+    if(d.phase){
+      var ph = d.phase === 'executing' ? '执行中' : (d.phase === 'thinking' ? '思考中' : '');
+      if(ph) html += '<div class="phase '+(d.phase==='executing'?'run':'think')+'"><span class="spin-dot"></span>'+ph+'</div>';
+    }
+    // 顶层任务清单卡（最后一次 TodoWrite 快照）
+    if(d.todo && d.todo.length){
+      var done = d.todo.filter(function(t){ return t.status === 'completed'; }).length;
+      html += '<div class="todo-card"><div class="todo-head">任务清单 '+done+'/'+d.todo.length+'</div>';
+      d.todo.forEach(function(t){
+        var ic = t.status === 'completed' ? '✓' : (t.status === 'in_progress' ? '→' : '○');
+        html += '<div class="todo-item '+(t.status==='completed'?'done':'')+'"><span class="todo-ic '+(t.status==='in_progress'?'now':'')+'">'+ic+'</span>'+esc(t.content)+'</div>';
+      });
+      html += '</div>';
+    }
+    // 结构化条目流（text/reasoning/tool）
+    (d.entries||[]).forEach(function(e){
+      if(e.kind === 'text'){
+        html += '<div class="msg '+(e.role==='user'?'user':'ai')+'"><div class="r">'+(e.role==='user'?'我':'ZCode')+'</div>'+esc(e.text)+'</div>';
+      } else if(e.kind === 'reasoning'){
+        html += '<div class="reasoning"><span class="rg-icon">💭</span><span class="rg-text">'+esc(e.text.slice(0,80))+(e.text.length>80?'…':'')+'</span></div>';
+      } else if(e.kind === 'tool'){
+        var st = e.status === 'completed' ? '✓' : (e.status === 'error' ? '✗' : '⟳');
+        var stCls = e.status === 'completed' ? 'ok' : (e.status === 'error' ? 'bad' : 'run');
+        var icon = toolIcon(e.tool);
+        html += '<div class="toolrow"><span class="tr-st '+stCls+'">'+st+'</span><span class="tr-ic">'+icon+'</span><span class="tr-label">'+esc(e.label)+'</span></div>';
+      }
+    });
+    if(!(d.entries||[]).length && !d.error){ html += '<div class="tip">暂无内容</div>'; }
     main.innerHTML = html;
     // 会话页底部输入条（交互版：发送消息，回复经 SSE/加速轮询回显）
     if(!document.getElementById('composer')){
@@ -390,6 +519,11 @@ class ZCodeRemoteViewServer(
       })
       .catch(function(){ input.placeholder = '网络错误'; })
       .finally(function(){ input.disabled = false; btn.disabled = false; btn.textContent = '发送'; input.focus(); });
+  }
+
+  function toolIcon(tool){
+    var m = { Bash:'$', Read:'📄', Write:'✏️', Edit:'✏️', Grep:'🔍', Glob:'🗂', Agent:'🤖', Task:'🤖', TodoWrite:'📋', WebSearch:'🌐', WebFetch:'🌐' };
+    return m[tool] || '🔧';
   }
 
   function esc(s){ var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }

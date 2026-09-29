@@ -23,6 +23,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.1.1",
+    "date": "2026-09-30",
+    "zh": {
+      "sections": [
+        {
+          "title": "新增",
+          "items": [
+            "**手机远控交互**：手机端会话页新增输入条——可直接向 ZCode 发送消息/追加指令（Enter 发送、Shift+Enter 换行），桌面侧执行、回复随进度流回显；发送后 500ms 高频拉取加速回显（不等 3 秒常规刷新）。服务端 `/api/send`（resume 冷会话后透传）与 `/api/digest` 端点，鉴权同 token 体系"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Added",
+          "items": [
+            "**Remote control interaction**: the phone session page now has a composer — send messages or follow-up instructions to ZCode directly from the phone (Enter to send, Shift+Enter for newline); the desktop executes and replies stream back, with 500ms fast-polling after each send for snappy feedback"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.1.0",
     "date": "2026-09-30",
     "zh": {

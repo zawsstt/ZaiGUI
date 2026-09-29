@@ -57,6 +57,34 @@ class ZCodeRemoteViewServerTest {
                     add(buildJsonObject {
                         put("info", buildJsonObject { put("role", "assistant") })
                         put("parts", buildJsonArray {
+                            add(buildJsonObject { put("type", "reasoning"); put("text", "先看鉴权中间件，再查 token 刷新逻辑") })
+                            add(buildJsonObject {
+                                put("type", "tool"); put("tool", "TodoWrite")
+                                put("state", buildJsonObject {
+                                    put("status", "completed")
+                                    put("input", buildJsonObject {
+                                        put("todos", buildJsonArray {
+                                            add(buildJsonObject { put("content", "定位失败原因"); put("status", "completed") })
+                                            add(buildJsonObject { put("content", "修复 token 刷新"); put("status", "in_progress") })
+                                            add(buildJsonObject { put("content", "补回归测试"); put("status", "pending") })
+                                        })
+                                    })
+                                })
+                            })
+                            add(buildJsonObject {
+                                put("type", "tool"); put("tool", "Agent")
+                                put("state", buildJsonObject {
+                                    put("status", "running")
+                                    put("input", buildJsonObject { put("description", "搜索刷新调用点") })
+                                })
+                            })
+                            add(buildJsonObject {
+                                put("type", "tool"); put("tool", "Bash")
+                                put("state", buildJsonObject {
+                                    put("status", "completed")
+                                    put("input", buildJsonObject { put("command", "npm test auth") })
+                                })
+                            })
                             add(buildJsonObject { put("type", "text"); put("text", "正在排查 AuthController") })
                         })
                     })
@@ -174,7 +202,12 @@ class ZCodeRemoteViewServerTest {
         startServer { base, token ->
             val (code, body) = httpGet("$base/api/digest?t=$token&session=sess_a")
             assertEquals(200, code)
-            assertTrue(body.contains("正在排查"), "digest should carry message text")
+            assertTrue(body.contains("正在排查"), "digest should carry text entry")
+            assertTrue(body.contains("鉴权中间件"), "digest should carry reasoning entry")
+            assertTrue(body.contains("npm test auth"), "digest should carry Bash tool label")
+            assertTrue(body.contains("搜索刷新调用点"), "digest should carry Agent label")
+            assertTrue(body.contains("定位失败原因"), "digest should carry todo items")
+            assertTrue(body.contains(Regex("phase.*executing")), "running Agent should set phase=executing")
         }
     }
 

@@ -27,6 +27,8 @@ fun interface RemoteViewDataProvider {
         fun listSessions(): List<SessionInfo>
         fun resumeSession(sessionId: String)
         fun messages(sessionId: String): JsonArray
+        /** 手机端发送消息（会话需已 resume；回复经 SSE digest 回显） */
+        fun send(sessionId: String, text: String)
     }
 }
 
@@ -157,6 +159,34 @@ class ZCodeRemoteViewServer(
                 selectedSessionId = null
                 respond(ex, 200, "application/json", """{"ok":true}""")
             }
+            path == "/api/send" && ex.requestMethod == "POST" -> {
+                // 手机端发消息（交互版远控）：resume（冷会话）→ send；受理即应答，
+                // 助手回复经 SSE digest 回显（手机端发送后还会主动拉 /api/digest 加速）
+                val body = ex.requestBody.readBytes().decodeToString()
+                val sid = Regex("\"sessionId\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+                val text = Regex("\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(body)
+                    ?.groupValues?.get(1)
+                    ?.replace("\\\\n", "\n")?.replace("\\\\\"", "\"")?.replace("\\\\\\\\", "\\\\")
+                when {
+                    sid.isNullOrBlank() || text.isNullOrBlank() ->
+                        respond(ex, 400, "application/json", """{"error":"missing sessionId/text"}""")
+                    else -> {
+                        val r = runCatching {
+                            val client = clientProvider.invoke()
+                            client.resumeSession(sid)
+                            client.send(sid, text)
+                        }
+                        if (r.isSuccess) respond(ex, 200, "application/json", """{"ok":true}""")
+                        else respond(ex, 502, "application/json", """{"error":"${r.exceptionOrNull()?.message ?: "send failed"}"}""")
+                    }
+                }
+            }
+            path == "/api/digest" -> {
+                // 单会话摘要快照（手机端发送消息后主动拉取加速回显，不等 3s tick）
+                val sid = Regex("session=([A-Za-z0-9_\\-]+)").find(query)?.groupValues?.get(1)
+                if (sid.isNullOrBlank()) respond(ex, 400, "application/json", """{"error":"missing session"}""")
+                else respond(ex, 200, "application/json", sessionDigest(sid).toString())
+            }
             else -> respond(ex, 404, "text/plain", "not found")
         }
     }
@@ -257,7 +287,13 @@ class ZCodeRemoteViewServer(
 <style>
   :root { --bg:#161616; --panel:#202020; --card:#2b2b2b; --fg:#d4d4d4; --subtle:#8f8f8c; --border:#363636; --accent:#ec8b33; --ok:#46bf72; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  body { background:var(--bg); color:var(--fg); font:14px/1.5 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif; padding-bottom:40px; }
+  body { background:var(--bg); color:var(--fg); font:14px/1.5 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif; padding-bottom:96px; }
+  #composer { position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--border); }
+  #composer textarea { flex:1; min-width:0; resize:none; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:9px 12px; color:var(--fg); font:inherit; line-height:1.4; max-height:96px; outline:none; }
+  #composer textarea:focus { border-color:var(--accent); }
+  #composer textarea:disabled { opacity:.5; }
+  #composer button { flex-shrink:0; align-self:flex-end; height:38px; padding:0 16px; border:none; border-radius:10px; background:var(--accent); color:#fff; font-size:14px; font-weight:500; }
+  #composer button:disabled { opacity:.5; }
   header { position:sticky; top:0; z-index:10; background:var(--panel); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:center; gap:8px; }
   header h1 { font-size:16px; font-weight:600; flex:1; }
   header .dot { width:8px; height:8px; border-radius:99px; background:var(--ok); }
@@ -310,10 +346,54 @@ class ZCodeRemoteViewServer(
     (d.messages||[]).forEach(function(m){ html += '<div class="msg '+m.role+'"><div class="r">'+(m.role==='user'?'我':'ZCode')+'</div>'+esc(m.text)+'</div>'; });
     if(!(d.messages||[]).length && !d.error){ html += '<div class="tip">暂无文本内容</div>'; }
     main.innerHTML = html;
+    // 会话页底部输入条（交互版：发送消息，回复经 SSE/加速轮询回显）
+    if(!document.getElementById('composer')){
+      var c = document.createElement('div');
+      c.id = 'composer';
+      c.innerHTML = '<textarea id="composer-input" rows="1" placeholder="发送消息给 ZCode…"></textarea><button id="composer-send">发送</button>';
+      document.body.appendChild(c);
+      document.getElementById('composer-send').onclick = sendFromPhone;
+      document.getElementById('composer-input').addEventListener('keydown', function(e){
+        if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendFromPhone(); }
+      });
+    }
+    var ci = document.getElementById('composer-input');
+    if(ci && !ci.disabled && ci.value === '') ci.focus();
+  }
+
+  function hideComposer(){
+    var c = document.getElementById('composer');
+    if(c) c.remove();
+  }
+
+  // 发送：受理后 500ms×14 次快速拉 digest 加速回显（不等 3s tick）
+  function sendFromPhone(){
+    var input = document.getElementById('composer-input');
+    var btn = document.getElementById('composer-send');
+    var text = (input.value || '').trim();
+    if(!text || !openSession || input.disabled) return;
+    input.disabled = true; btn.disabled = true; btn.textContent = '…';
+    fetch('/api/send?'+qs, {method:'POST', body: JSON.stringify({sessionId: openSession, text: text})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        input.value = '';
+        if(d.error){ input.placeholder = '发送失败：' + d.error; }
+        var n = 0;
+        var timer = setInterval(function(){
+          n++;
+          fetch('/api/digest?'+qs+'&session='+encodeURIComponent(openSession))
+            .then(function(r){ return r.json(); })
+            .then(function(dg){ if(!dg.error) renderSession(dg); })
+            .catch(function(){});
+          if(n >= 14) clearInterval(timer);
+        }, 500);
+      })
+      .catch(function(){ input.placeholder = '网络错误'; })
+      .finally(function(){ input.disabled = false; btn.disabled = false; btn.textContent = '发送'; input.focus(); });
   }
 
   function esc(s){ var d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
-  window.closeSession = function(){ openSession=null; fetch('/api/stop?'+qs,{method:'POST'}); };
+  window.closeSession = function(){ openSession=null; hideComposer(); fetch('/api/stop?'+qs,{method:'POST'}); };
 
   function open(sid){
     openSession = sid;

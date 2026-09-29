@@ -28,6 +28,8 @@ class ZCodeRemoteViewServerTest {
         server?.stop()
     }
 
+    private val sent = mutableListOf<Pair<String, String>>()
+
     private val fakeProvider = RemoteViewDataProvider {
         object : RemoteViewDataProvider.Provider {
             override fun listSessions() = listOf(
@@ -37,6 +39,10 @@ class ZCodeRemoteViewServerTest {
 
             override fun resumeSession(sessionId: String) {
                 // fake：冷会话 resume 直接成功
+            }
+
+            override fun send(sessionId: String, text: String) {
+                sent += sessionId to text
             }
 
             override fun messages(sessionId: String): JsonArray {
@@ -105,6 +111,7 @@ class ZCodeRemoteViewServerTest {
             val (pageCode, page) = httpGet(base)
             assertEquals(200, pageCode)
             assertTrue(page.contains("ZaiGUI"), "H5 should render")
+            assertTrue(page.contains("sendFromPhone"), "H5 should embed the composer (interactive)")
             val (badCode, _) = httpGet("$base/api/sessions?t=deadbeef")
             assertEquals(401, badCode)
             val (okCode, body) = httpGet("$base/api/sessions?t=$token")
@@ -133,6 +140,41 @@ class ZCodeRemoteViewServerTest {
             val line = readSseLine("$base/api/events?t=$token") { it.contains("session") }
             assertNotNull(line, "should receive session digest tick")
             assertTrue(line!!.contains("正在排查"), "digest should carry assistant text")
+        }
+    }
+
+    @Test
+    fun `send 端点 - 受理并透传文本`() {
+        startServer { base, token ->
+            val conn = URL("$base/api/send?t=$token").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.outputStream.use { it.write("""{"sessionId":"sess_a","text":"手机端追加指令"}""".toByteArray()) }
+            assertEquals(200, conn.responseCode)
+            conn.disconnect()
+            assertEquals(listOf("sess_a" to "手机端追加指令"), sent)
+        }
+    }
+
+    @Test
+    fun `send 端点 - 缺字段 400`() {
+        startServer { base, token ->
+            val conn = URL("$base/api/send?t=$token").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.outputStream.use { it.write("""{"sessionId":"sess_a"}""".toByteArray()) }
+            assertEquals(400, conn.responseCode)
+            conn.disconnect()
+            assertTrue(sent.isEmpty(), "no send should happen on bad request")
+        }
+    }
+
+    @Test
+    fun `digest 端点 - 单会话摘要`() {
+        startServer { base, token ->
+            val (code, body) = httpGet("$base/api/digest?t=$token&session=sess_a")
+            assertEquals(200, code)
+            assertTrue(body.contains("正在排查"), "digest should carry message text")
         }
     }
 

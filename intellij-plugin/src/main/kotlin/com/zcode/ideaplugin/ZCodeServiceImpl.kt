@@ -409,6 +409,7 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                     override fun listSessions() = c.listSessions(project.basePath, includeArchived = false, limit = 200)
                     override fun resumeSession(sessionId: String) { c.resumeSession(sessionId) }
                     override fun messages(sessionId: String) = c.messages(sessionId)
+                    override fun send(sessionId: String, text: String) { c.send(sessionId, text, project.basePath) }
                 }
             },
         )

@@ -6,6 +6,15 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.1.1] - 2026-09-30
+
+中文:
+### 新增
+- **手机远控交互**：手机端会话页新增输入条——可直接向 ZCode 发送消息/追加指令（Enter 发送、Shift+Enter 换行），桌面侧执行、回复随进度流回显；发送后 500ms 高频拉取加速回显（不等 3 秒常规刷新）。服务端 `/api/send`（resume 冷会话后透传）与 `/api/digest` 端点，鉴权同 token 体系
+English:
+### Added
+- **Remote control interaction**: the phone session page now has a composer — send messages or follow-up instructions to ZCode directly from the phone (Enter to send, Shift+Enter for newline); the desktop executes and replies stream back, with 500ms fast-polling after each send for snappy feedback
+
 ## [2.1.0] - 2026-09-30
 
 中文:

@@ -28,6 +28,14 @@ class ZCodeRemoteViewServerTest {
         server?.stop()
     }
 
+    private val dispatched: ((String, (kotlinx.serialization.json.JsonObject) -> Unit) -> Unit) = { req, sink ->
+        dispatchedCalls += req
+        sink(kotlinx.serialization.json.buildJsonObject { put("op", "ok") })
+    }
+
+    private val dispatchedCalls = mutableListOf<String>()
+
+
     private val sent = mutableListOf<Pair<String, String>>()
 
     private val fakeProvider = RemoteViewDataProvider {
@@ -95,11 +103,11 @@ class ZCodeRemoteViewServerTest {
 
     /** 起服务并回传 (base, token) */
     private fun startServer(block: (String, String) -> Unit) {
-        val s = ZCodeRemoteViewServer(clientProvider = fakeProvider)
+        val s = ZCodeRemoteViewServer(clientProvider = fakeProvider, remoteDispatcher = dispatched)
         val url = s.start()
         assertNotNull(url, "server should start")
         server = s
-        val base = url!!.substringBefore("?").removeSuffix("/") // 去尾斜杠：拼接 /api/* 时避免 // 被 URI 解析成 authority
+        val base = url!!.substringBefore("?").removeSuffix("/").removeSuffix("/app")
         val token = url.substringAfter("t=")
         block(base, token)
     }
@@ -208,6 +216,51 @@ class ZCodeRemoteViewServerTest {
             assertTrue(body.contains("搜索刷新调用点"), "digest should carry Agent label")
             assertTrue(body.contains("定位失败原因"), "digest should carry todo items")
             assertTrue(body.contains(Regex("phase.*executing")), "running Agent should set phase=executing")
+        }
+    }
+
+    @Test
+    fun `bridge 端点 - 无 SSE 连接 503 且不触发 dispatcher`() {
+        startServer { base, token ->
+            val conn = URL("$base/api/bridge?t=$token").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.outputStream.use { it.write("""{"op":"listSessions"}""".toByteArray()) }
+            assertEquals(503, conn.responseCode)
+            conn.disconnect()
+            assertTrue(dispatchedCalls.isEmpty(), "dispatcher should not fire without SSE sink")
+        }
+    }
+
+    @Test
+    fun `bridge 正路径 - SSE 连接后 POST 请求经 dispatcher 应答回推`() {
+        startServer { base, token ->
+            // 先开桥 SSE（注册 bridgeSink），读到 connected 行
+            val sse = URL("$base/api/bridge-events?t=$token").openConnection() as HttpURLConnection
+            sse.connectTimeout = 3000
+            sse.readTimeout = 10000
+            assertEquals(200, sse.responseCode)
+            val reader = java.io.BufferedReader(java.io.InputStreamReader(sse.inputStream))
+            val deadline = System.currentTimeMillis() + 5000
+            while (System.currentTimeMillis() < deadline && reader.readLine()?.let { !it.startsWith(": connected") } != false) { }
+            // POST 桥请求（fake dispatcher 立即 sink {op:ok}）
+            val conn = URL("$base/api/bridge?t=$token").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.outputStream.use { it.write("""{"op":"listSessions"}""".toByteArray()) }
+            assertEquals(200, conn.responseCode)
+            conn.disconnect()
+            // SSE 读到应答
+            val d2 = System.currentTimeMillis() + 5000
+            var reply: String? = null
+            while (System.currentTimeMillis() < d2) {
+                val l = reader.readLine() ?: break
+                if (l.startsWith("data: ")) { reply = l; break }
+            }
+            sse.disconnect()
+            server!!.stop()
+            assertNotNull(reply, "bridge SSE should receive dispatcher reply")
+            assertTrue(reply!!.contains(Regex("op.*ok")), "reply should carry fake ok")
         }
     }
 

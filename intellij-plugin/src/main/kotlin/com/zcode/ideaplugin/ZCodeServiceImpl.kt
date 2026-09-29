@@ -412,10 +412,19 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                     override fun send(sessionId: String, text: String) { c.send(sessionId, text, project.basePath) }
                 }
             },
+            remoteDispatcher = { request, sink ->
+                val panel = activePanel ?: panels.firstOrNull()
+                if (panel != null) panel.dispatchRemote(request, sink)
+                else sink(buildJsonObject { put("op", "error"); put("message", "no active tab - open the ZCode tool window once") })
+            },
         )
         val url = s.start() ?: return null
         remoteViewServer = s
         return url
+    }
+
+    override fun mirrorToRemoteView(msg: kotlinx.serialization.json.JsonObject) {
+        remoteViewServer?.mirror(msg)
     }
 
     override fun stopRemoteView() {

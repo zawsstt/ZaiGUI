@@ -2047,7 +2047,7 @@ flowchart LR
     case 'openTerminal':
       return { op: 'terminalOpened' }
     case 'remoteViewStart':
-      return { op: 'remoteViewStarted', url: 'http://192.168.1.10:53912/?t=mock' }
+      return { op: 'remoteViewStarted', url: 'http://192.168.1.10:53912/app?t=mock' }
     case 'remoteViewStop':
       return { op: 'remoteViewStopped' }
     case 'setMemoryEnabled':

@@ -52,6 +52,8 @@ fun interface RemoteViewDataProvider {
  */
 class ZCodeRemoteViewServer(
     private val clientProvider: RemoteViewDataProvider,
+    /** 完整 GUI 桥（2.2.0）：把 webview op 请求转给激活 Panel 的 when(op) 分发 */
+    private val remoteDispatcher: ((request: String, sink: (JsonObject) -> Unit) -> Unit)? = null,
 ) {
     private val log = Logger.getInstance("ZCodePlugin")
     private var server: HttpServer? = null
@@ -62,6 +64,10 @@ class ZCodeRemoteViewServer(
     /** SSE 会话级状态：手机端当前选中的会话 */
     @Volatile
     private var selectedSessionId: String? = null
+
+    /** 完整 GUI 模式的下行通道：SSE 连接的桥应答 sink（单手机连接，后连覆盖先连） */
+    @Volatile
+    private var bridgeSink: ((JsonObject) -> Unit)? = null
 
     fun start(): String? {
         if (server != null) return publicUrl()
@@ -93,13 +99,21 @@ class ZCodeRemoteViewServer(
         log.info("[remote-view] stopped")
     }
 
+    /** IDE 侧推送镜像到手机完整 GUI（bridgeSink 在场时；异步 fire-soft） */
+    fun mirror(msg: JsonObject) {
+        val sink = bridgeSink ?: return
+        Thread({
+            runCatching { sink(msg) }
+        }, "zcode-remoteview-mirror").apply { isDaemon = true }.start()
+    }
+
     fun isRunning(): Boolean = server != null
 
     /** 手机可访问的 URL（局域网 IPv4 + token）；无局域网地址时回退 127.0.0.1（仅本机调试用） */
     fun publicUrl(): String? {
         if (port <= 0) return null
         val ip = lanIpv4() ?: "127.0.0.1"
-        return "http://$ip:$port/?t=$token"
+        return "http://$ip:$port/app?t=$token"
     }
 
     private fun lanIpv4(): String? {
@@ -131,12 +145,37 @@ class ZCodeRemoteViewServer(
         val query = ex.requestURI.rawQuery ?: ""
         val qToken = Regex("t=([a-f0-9]+)").find(query)?.groupValues?.get(1)
         when {
+            // ===== 完整 GUI 模式（2.2.0）：serve 插件 webview 静态产物 + 桥适配注入 =====
+            path == "/app" || path == "/app/index.html" -> {
+                serveWebviewAsset(ex, "webview/index.html", injectBridge = true)
+            }
+            path.startsWith("/app/assets/") -> {
+                serveWebviewAsset(ex, "webview" + path.removePrefix("/app"), injectBridge = false)
+            }
             path == "/" || path.startsWith("/index") -> {
-                // H5 页面本身可无 token 加载（token 在 URL 里）；数据接口全部校验
+                // 轻量 H5 页面本身可无 token 加载（token 在 URL 里）；数据接口全部校验
                 respondHtml(ex, PAGE_HTML)
             }
             qToken != token -> {
                 respond(ex, 401, "application/json", """{"error":"invalid token"}""")
+            }
+            path == "/api/bridge" && ex.requestMethod == "POST" -> {
+                // 完整 GUI 桥：webview op 请求 → Panel when(op) 分发 → 应答镜像到手机 SSE
+                val body = ex.requestBody.readBytes().decodeToString()
+                val dispatcher = remoteDispatcher
+                val sink = bridgeSink
+                when {
+                    dispatcher == null -> respond(ex, 501, "application/json", """{"error":"no active panel"}""")
+                    sink == null -> respond(ex, 503, "application/json", """{"error":"no bridge SSE connection"}""")
+                    else -> {
+                        dispatcher(body) { msg -> runCatching { sink(msg) } }
+                        respond(ex, 200, "application/json", """{"ok":true}""")
+                    }
+                }
+            }
+            path == "/api/bridge-events" -> {
+                // 完整 GUI 桥下行通道（应答推送；心跳保活）
+                bridgeSseLoop(ex)
             }
             path == "/api/sessions" -> {
                 respond(ex, 200, "application/json", sessionsJson().toString())
@@ -349,11 +388,102 @@ class ZCodeRemoteViewServer(
         ex.close()
     }
 
+    // ============ 完整 GUI 模式（2.2.0）：serve 插件 webview + HTTP 桥 ============
+
+    /** classpath 静态资源（路径穿越防护同 ZCodeWebviewServer；html 注入桥适配器） */
+    private fun serveWebviewAsset(ex: HttpExchange, resourcePath: String, injectBridge: Boolean) {
+        if (resourcePath.contains("..")) {
+            respond(ex, 400, "text/plain", "bad path")
+            return
+        }
+        val res = javaClass.getResourceAsStream("/$resourcePath") ?: run {
+            respond(ex, 404, "text/plain", "not found: $resourcePath")
+            return
+        }
+        val bytes = res.use { it.readBytes() }
+        if (injectBridge) {
+            val html = bytes.decodeToString().replace(
+                "<head>",
+                "<head>\n<script>(${BRIDGE_ADAPTER_JS})()</script>",
+            )
+            respond(ex, 200, "text/html; charset=utf-8", html)
+        } else {
+            val mime = when {
+                resourcePath.endsWith(".js") -> "application/javascript"
+                resourcePath.endsWith(".css") -> "text/css"
+                resourcePath.endsWith(".svg") -> "image/svg+xml"
+                resourcePath.endsWith(".woff2") -> "font/woff2"
+                else -> "application/octet-stream"
+            }
+            ex.responseHeaders.add("Content-Type", mime)
+            ex.responseHeaders.add("Cache-Control", "no-store")
+            ex.sendResponseHeaders(200, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+            ex.close()
+        }
+    }
+
+    /** 桥专用 SSE 下行：Panel 应答回传 → 手机 zcodeBridge.onMessage；断连即注销 sink */
+    private fun bridgeSseLoop(ex: HttpExchange) {
+        ex.responseHeaders.add("Content-Type", "text/event-stream; charset=utf-8")
+        ex.responseHeaders.add("Cache-Control", "no-store")
+        ex.sendResponseHeaders(200, 0)
+        val out = ex.responseBody
+        out.write(": connected\n\n".toByteArray())
+        out.flush()
+        val sink: (JsonObject) -> Unit = { msg ->
+            runCatching {
+                synchronized(out) {
+                    out.write("data: ${Json.encodeToString(JsonObject.serializer(), msg)}\n\n".toByteArray())
+                    out.flush()
+                }
+            }
+        }
+        bridgeSink = sink
+        // 心跳保活：sink 失效（手机关页）时 write 抛异常 → 退出并注销
+        try {
+            while (server != null) {
+                Thread.sleep(5000)
+                synchronized(out) {
+                    out.write(": ping\n\n".toByteArray())
+                    out.flush()
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            if (bridgeSink === sink) bridgeSink = null
+            runCatching { ex.close() }
+        }
+    }
+
     private fun respondHtml(ex: HttpExchange, html: String) {
         respond(ex, 200, "text/html; charset=utf-8", html)
     }
 
-    // ============ 内嵌移动端 H5（只读进度：任务列表 + 会话流，3s SSE 刷新） ============
+    /** 完整 GUI 桥适配器：webview 的 __ZCODE_CEF_QUERY__ → HTTP；Java 推送 → zcodeBridge.onMessage */
+    private val BRIDGE_ADAPTER_JS: String = """
+(function () {
+  var m = location.search.match(/[?&]t=([a-f0-9]+)/);
+  var TOKEN = m ? m[1] : '';
+  window.__ZCODE_CEF_QUERY__ = function (q) {
+    try {
+      fetch('/api/bridge?t=' + TOKEN, { method: 'POST', body: q.request })
+        .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t); }); })
+        .catch(function (e) { if (q.onFailure) q.onFailure(String(e)); });
+    } catch (e) { if (q.onFailure) q.onFailure(String(e)); }
+  };
+  // 下行：Panel 应答/推送 → window.zcodeBridge.onMessage（bridge.ts 期望的入口）
+  var es = new EventSource('/api/bridge-events?t=' + TOKEN);
+  es.onmessage = function (ev) {
+    try {
+      var obj = JSON.parse(ev.data);
+      if (window.zcodeBridge && window.zcodeBridge.onMessage) window.zcodeBridge.onMessage(obj);
+    } catch (e) { console.error('[remote-bridge] parse failed', e); }
+  };
+})();
+""";
+
+    // ============ 内嵌移动端 H5（轻量版：任务列表 + 会话流，1s SSE 刷新） ============
 
     private val PAGE_HTML: String = """
 <!DOCTYPE html>

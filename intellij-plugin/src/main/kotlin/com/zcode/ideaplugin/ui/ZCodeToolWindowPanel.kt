@@ -811,11 +811,24 @@ if (!window.__ZCODE_LOG_HOOK__) {
      * 用 pooled thread 跑协议调用，避免阻塞 JCEF
      */
     private fun handleJsMessage(request: String) {
+        handleJsMessage(request, null)
+    }
+
+    /**
+     * 远程桥入口（2.2.0 手机端完整 GUI）：与 JCEF 桥同一套 when(op) 分发，
+     * 应答经 sink 回传（RemoteViewServer → 手机 SSE → zcodeBridge.onMessage）
+     * 而非 sendToJs。IDE 侧推送（pushToWebview）由 mirror 钩子另行镜像。
+     */
+    fun dispatchRemote(request: String, sink: (JsonObject) -> Unit) {
+        handleJsMessage(request, sink)
+    }
+
+    private fun handleJsMessage(request: String, remoteSink: ((JsonObject) -> Unit)?) {
         try {
             val msg = json.parseToJsonElement(request).jsonObject
             val op = msg["op"]?.jsonPrimitive?.content ?: run {
                 log.warn("JS message missing op field")
-                sendToJs(errorResponse("缺少 op")); return
+                reply(errorResponse("缺少 op"), remoteSink); return
             }
             // 前端诊断日志直落 idea.log（不走 pooled thread，量大也无协议调用）
             if (op == "__jsLog") {
@@ -979,15 +992,15 @@ if (!window.__ZCODE_LOG_HOOK__) {
                         else -> errorResponse("未知 op: $op")
                     }
                     log.info("op=$op handled, sending back to JS")
-                    sendToJs(result)
+                    reply(result, remoteSink)
                 } catch (e: com.zcode.ideaplugin.env.EnvCheckException) {
                     // 环境前置检查失败：附带完整 EnvStatus，前端据此渲染环境提醒条
                     log.warn("op=$op env check failed: ${e.message}")
-                    sendToJs(buildJsonObject {
+                    reply(buildJsonObject {
                         put("op", "error")
                         put("message", e.message)
                         put("envStatus", com.zcode.ideaplugin.env.ZCodeEnvChecker.statusJson(e.status))
-                    })
+                    }, remoteSink)
                 } catch (e: Exception) {
                     // 驻留槽位满（缺陷BA）：预期内失败降级 warn 不带堆栈（防 IDE 红色弹窗）
                     if (isSessionNotActiveError(e)) {
@@ -995,12 +1008,12 @@ if (!window.__ZCODE_LOG_HOOK__) {
                     } else {
                         log.error("op=$op handling failed", e)
                     }
-                    sendToJs(errorResponse("处理失败: ${e.message}"))
+                    reply(errorResponse("处理失败: ${e.message}"), remoteSink)
                 }
             }
         } catch (e: Exception) {
             log.error("JS message parse failed: ${request.take(100)}", e)
-            sendToJs(errorResponse("解析失败: ${e.message}"))
+            reply(errorResponse("解析失败: ${e.message}"), remoteSink)
         }
     }
 
@@ -1722,10 +1735,17 @@ if (!window.__ZCODE_LOG_HOOK__) {
      * 与内部 sendToJs 同链路（invokeLater + executeJavaScript）。
      */
     fun pushToWebview(msg: JsonObject) {
+        // 2.2.0 远控镜像：IDE 侧事件流同步到手机端完整 GUI（bridgeSink 在场时；fail-soft）
+        runCatching { project.zCodeService().mirrorToRemoteView(msg) }
         sendToJs(msg)
     }
 
     /** Java → JS：把消息推给前端 */
+    /** 应答回传：远程桥在场走 sink（手机端），否则走 JCEF sendToJs */
+    private fun reply(msg: JsonObject, remoteSink: ((JsonObject) -> Unit)?) {
+        if (remoteSink != null) remoteSink(msg) else sendToJs(msg)
+    }
+
     private fun sendToJs(msg: JsonObject) {
         // 懒加载标签未激活（JCEF 未创建）：丢弃推送，激活后前端 subscribe 拉全量恢复
         if (!::jbCefBrowser.isInitialized) {

@@ -6,6 +6,15 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.2.0] - 2026-09-30
+
+中文:
+### 新增
+- **手机端完整 GUI**：扫码后手机打开的不再是简化页，而是整套插件界面按手机屏幕自适应缩小——侧栏/会话流/工具卡/思考块/任务清单/子代理/输入区全部原样可用。实现为「webview 静态产物 serve 到局域网 + 桥协议 HTTP 化」：`__ZCODE_CEF_QUERY__` → `/api/bridge`，应答与事件推送 → `/api/bridge-events` SSE → `zcodeBridge.onMessage`；IDE 侧 `pushToWebview` 同步镜像到手机（多端实时一致）。原轻量 H5 保留在 `/?t=` 备用
+English:
+### Added
+- **Full GUI on the phone**: scanning now opens the entire plugin UI scaled to the phone — sidebar, conversation stream, tool cards, thinking blocks, todo lists, subagents and composer all fully interactive. Implemented by serving the webview bundle over LAN and bridging the CEF protocol over HTTP/SSE; IDE-side pushes are mirrored to the phone. The lightweight H5 remains at `/?t=`
+
 ## [2.1.1] - 2026-09-30
 
 中文:

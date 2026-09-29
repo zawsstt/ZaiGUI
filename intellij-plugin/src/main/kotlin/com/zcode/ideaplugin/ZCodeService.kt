@@ -42,6 +42,9 @@ interface ZCodeService {
     /** 手机远控查看（2.1.0 局域网直连版）：启动并返回手机 URL（含 token）；失败 null */
     fun startRemoteView(): String?
 
+    /** 远控镜像：把 IDE 侧 webview 推送同步给手机端完整 GUI（无连接时丢弃） */
+    fun mirrorToRemoteView(msg: kotlinx.serialization.json.JsonObject)
+
     /** 停止手机远控查看服务 */
     fun stopRemoteView()
 

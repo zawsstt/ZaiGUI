@@ -23,6 +23,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.2.1",
+    "date": "2026-09-30",
+    "zh": {
+      "sections": [
+        {
+          "title": "修复",
+          "items": [
+            "**手机端空白页**：webview 的 index.html 内资源为绝对路径 /assets/*，手机从 /app 进入时请求无 /app 前缀导致 JS/CSS 全 404——补无前缀路由",
+            "**侧栏可读性**：foreground-subtle/subtlest 透明度提档（60%→75%、40%→55%），防御旧 CEF 对 color-mix 半支持导致的低对比",
+            "**套餐余量（账号登录态）**：新增凭证解密链——复刻 CLI 的 enc:v1 方案（AES-256-GCM，密钥=sha256(platform:homedir:username) 派生），从 ~/.zcode/v2/credentials.json 解出 coding-plan apiKey 直连 monitor quota/limit（Z.ai 渠道走 api.z.ai）——纯账号登录（无 config.json API Key）用户的使用统计页现在能拉到实时额度"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Fixed",
+          "items": [
+            "Blank page on phone (absolute /assets/* paths missed the /app prefix — added unprefixed route)",
+            "Sidebar readability (subtle/subtlest opacity raised to 75%/55%)",
+            "Coding-plan quota for account-login users: replicated the CLI enc:v1 credential cipher (AES-256-GCM) to decrypt the monitor apiKey from credentials.json and query quota/limit directly"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.2.0",
     "date": "2026-09-30",
     "zh": {

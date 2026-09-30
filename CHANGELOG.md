@@ -6,6 +6,24 @@
 
 最新版本块的中文段会被 `patchPluginXml` 提取为插件 change-notes（展示在 Marketplace 与 IDE 插件详情页，行内 Markdown 转换为 HTML），保持格式：`## [版本] - 日期` + `### 节` + `- ` 列表。
 
+## [2.2.3] - 2026-09-30
+
+中文:
+### 修复（白字白底根因）
+- **双主题体系分裂**：插件有两套主题变量——Less（data-theme 属性驱动）与官方 token（theme-zai-* class 驱动）。外观注入路径只设 data-theme 不设 class → 真实 IDE 环境两套变量各切各的 = 浅底白字。修复：三处写入点全部同步设置两者 + 亮色 Less 块选择器双轨（任一机制生效）
+English:
+### Fixed (root cause of white-on-white text)
+- Dual theme system split: the appearance-injection path set data-theme without the theme-zai-* class, so Less variables (backgrounds) and Tailwind tokens (text) followed different themes on real IDEs. All three writers now set both, and the light Less block accepts either selector
+
+## [2.2.2] - 2026-09-30
+
+中文:
+### 变更
+- 全面自测轮：14 个设置分区逐页渲染验证、双主题 WCAG 对比度审计（0 低对比项）、手机视口 375px 无溢出、/app 资源完整性守护测试、套餐余量后端端到端验证
+English:
+### Changed
+- Full self-test round: all 14 settings sections render-verified, WCAG contrast audit (0 violations on both themes), 375px viewport clean, /app asset-integrity guard test, quota backend end-to-end verified
+
 ## [2.2.1] - 2026-09-30
 
 中文:

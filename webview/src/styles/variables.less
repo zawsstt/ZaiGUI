@@ -172,7 +172,10 @@
 }
 
 /* ============ 亮色主题（zai-light 真值） ============ */
-[data-theme='light'] {
+/* 选择器双轨：data-theme（旧机制）+ theme-zai-light class（官方 token 底座）——
+   任一机制切换都生效，两套变量体系不可能各切各的（2.2.2 白字白底根因防御） */
+[data-theme='light'],
+.theme-zai-light {
   /* 背景层级（官方 neutral-50 底 / neutral-100 面板 / white 卡片） */
   --bg-primary: #fafafa;
   --bg-chat: var(--bg-primary);

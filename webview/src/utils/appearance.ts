@@ -223,11 +223,24 @@ declare global {
 function applyThemePref(themePref: string): void {
   if (themePref === 'light' || themePref === 'dark') {
     localStorage.setItem(THEME_PREF_KEY, themePref)
-    document.documentElement.setAttribute('data-theme', themePref)
+    applyThemeBoth(themePref)
   } else {
     localStorage.removeItem(THEME_PREF_KEY)
-    document.documentElement.setAttribute('data-theme', window.__INITIAL_IDE_THEME__ ?? 'dark')
+    applyThemeBoth(window.__INITIAL_IDE_THEME__ ?? 'dark')
   }
+}
+
+/**
+ * 双主题体系同步（2.2.2 关键修复）：variables.less 认 data-theme 属性、
+ * tokens.css（官方 token 底座）认 theme-zai-* class——两条路径必须同时设置，
+ * 否则 Less 与 Tailwind 变量各切各的 = 背景/文字主题分裂（白字白底的根因，
+ * 本函数此前只设 data-theme，真机 IDE 环境必现）
+ */
+function applyThemeBoth(theme: 'light' | 'dark'): void {
+  const el = document.documentElement
+  el.setAttribute('data-theme', theme)
+  el.classList.toggle('theme-zai-dark', theme === 'dark')
+  el.classList.toggle('theme-zai-light', theme === 'light')
 }
 
 /** 应用注入配置：IDE 侧为权威源，覆盖并写回 localStorage（后续 storage 机制照常工作）*/

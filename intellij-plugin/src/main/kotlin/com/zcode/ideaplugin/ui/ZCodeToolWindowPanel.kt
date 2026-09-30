@@ -3211,6 +3211,29 @@ if (!window.__ZCODE_LOG_HOOK__) {
      * 模板表（bigmodel-api → https://open.bigmodel.cn/api/anthropic）。
      * @return null = 本链无凭证（调用方回退 v1 链）
      */
+    /**
+     * 账号登录态凭证链（2.2.1）：读 ~/.zcode/v2/credentials.json 中
+     * coding-plan 账号的 api-key（enc:v1 解密）；identity 条目兜底。
+     * baseDomain 按 providerId：zai* → https://api.z.ai，否则 bigmodel.cn。
+     */
+    private fun loadQuotaCredentialsFromAccount(): Pair<QuotaCredentials?, String>? {
+        return runCatching {
+            val file = java.io.File(System.getProperty("user.home"), ".zcode/v2/credentials.json")
+            if (!file.exists()) return null
+            val entries = json.parseToJsonElement(file.readText()).jsonObject
+            val apiKeyEnc = entries.keys.firstOrNull { it.endsWith(":api-key") && it.contains("coding-plan") }
+                ?.let { entries[it]?.jsonPrimitive?.contentOrNull }
+            val identityEnc = entries.keys.firstOrNull { it.endsWith(":identity") && it.contains("coding-plan") }
+                ?.let { entries[it]?.jsonPrimitive?.contentOrNull }
+            val key = com.zcode.ideaplugin.protocol.ZCodeCredentialCipher.decrypt(apiKeyEnc)
+                ?: com.zcode.ideaplugin.protocol.ZCodeCredentialCipher.decrypt(identityEnc)
+                ?: return null
+            val isZai = (apiKeyEnc ?: "").contains("zai", ignoreCase = true)
+            val base = if (isZai) "https://api.z.ai" else "https://bigmodel.cn"
+            val name = if (isZai) "Z.ai - Coding Plan" else "BigModel - Coding Plan"
+            quotaCredentialsOf(base, key, if (isZai) "builtin:zai-coding-plan" else "builtin:bigmodel-coding-plan", name)?.let { it to "" }
+        }.getOrNull()
+    }
     private fun loadQuotaCredentialsV2(): Pair<QuotaCredentials?, String>? {
         val zcodePath = com.zcode.ideaplugin.env.ZCodeEnvChecker.resolveCliPathForOps()
         for (rule in readNewCliProviderRules()) {
@@ -3233,7 +3256,11 @@ if (!window.__ZCODE_LOG_HOOK__) {
     }
 
     private fun loadQuotaCredentials(): Pair<QuotaCredentials?, String> {
-        if (cliGeneration == com.zcode.ideaplugin.protocol.ProtocolGeneration.NEW) {
+                // 账号登录态优先（2.2.1）：~/.zcode/v2/credentials.json 的 enc:v1 api-key
+        // 经 ZCodeCredentialCipher 解密（与 CLI 同密钥派生）；覆盖无 config.json/
+        // provider_config 的纯账号登录场景（套餐余量 monitor 直连的唯一凭证源）
+        loadQuotaCredentialsFromAccount()?.let { return it }
+if (cliGeneration == com.zcode.ideaplugin.protocol.ProtocolGeneration.NEW) {
             loadQuotaCredentialsV2()?.let { return it }
         }
         val configFile = Credentials.defaultConfigPath().toFile()

@@ -152,6 +152,11 @@ class ZCodeRemoteViewServer(
             path.startsWith("/app/assets/") -> {
                 serveWebviewAsset(ex, "webview" + path.removePrefix("/app"), injectBridge = false)
             }
+            // index.html 内引用的是绝对路径 /assets/*（vite base '/'），手机从 /app 进入时
+            // 请求不带 /app 前缀——无此路由则 JS/CSS 全 404 白屏（2.2.1 修复）
+            path.startsWith("/assets/") -> {
+                serveWebviewAsset(ex, "webview$path", injectBridge = false)
+            }
             path == "/" || path.startsWith("/index") -> {
                 // 轻量 H5 页面本身可无 token 加载（token 在 URL 里）；数据接口全部校验
                 respondHtml(ex, PAGE_HTML)

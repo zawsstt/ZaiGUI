@@ -111,11 +111,13 @@ describe('分叉入口（assistant 回复 footer）', () => {
     expect(forkBtn).not.toBeNull()
     expect(useStore.getState().forkBusy).toBe(false)
     // 二次确认：先弹窗，不直接分叉
+    // （2.2.5 ConfirmDialog 改 createPortal 到 body——fixed 恒相对视口，修手机端贴角；
+    //   portal 内容不在 r.container 里，断言走 document）
     fireEvent.click(forkBtn)
-    expect(r.container.querySelector('.modal-overlay')).not.toBeNull()
+    expect(document.querySelector('.modal-overlay')).not.toBeNull()
     expect(useStore.getState().forkBusy).toBe(false)
     // 确认 → forkFromMessage → forkBusy 置位（sendToJava 已 mock）
-    const confirmBtn = Array.from(r.container.querySelectorAll('.modal-actions .modal-btn'))
+    const confirmBtn = Array.from(document.querySelectorAll('.modal-actions .modal-btn'))
       .find((b) => b.textContent === '分叉') as HTMLButtonElement
     expect(confirmBtn).toBeDefined()
     fireEvent.click(confirmBtn)

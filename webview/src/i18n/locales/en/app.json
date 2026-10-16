@@ -170,6 +170,13 @@
     "hint": "Connect your phone to the same Wi-Fi, then scan or open the URL below — watch live progress and send messages",
     "starting": "Starting service…",
     "startFailed": "Start failed: {{error}}",
-    "stop": "Stop service"
+    "stop": "Stop service",
+    "connectedTitle": "Phone connected",
+    "cardStatus": "Status",
+    "cardConnected": "Connected",
+    "cardDuration": "Connected for",
+    "cardHint": "Watch live task progress and send messages from your phone; scan again to reconnect after disconnect",
+    "cardDisconnect": "Disconnect",
+    "close": "Close"
   }
 }

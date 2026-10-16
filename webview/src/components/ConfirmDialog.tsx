@@ -4,9 +4,15 @@
  * 壳复用全局 .modal-overlay/.modal-content/.modal-actions/.modal-btn* 样式
  * （定义在 history-view.less，pasted-text-ref.less 已同样跨文件复用）。
  * 点遮罩 = 取消；danger 时确认按钮红色（删除类），否则主题色（切换/新建类）。
+ *
+ * 2.2.5 createPortal 到 body：#root 挂 transform: scale（字号缩放），CSS 规范下
+ * transform 祖先会成为 fixed 后代的包含块——弹窗渲染在受限宽度容器（手机抽屉/
+ * 窄面板）内时 inset:0 只铺满该容器，弹窗贴容器角落而非视口居中（新建会话
+ * 确认在手机端实测贴左下角）。挂 body 后脱离 transform 树，fixed 恒相对视口。
  */
 
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -41,7 +47,7 @@ export function ConfirmDialog({
   onCancel,
 }: Props) {
   const { t } = useTranslation()
-  return (
+  return createPortal(
     <div className="modal-overlay" onClick={cancelable ? onCancel : onConfirm} role="presentation">
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
@@ -65,6 +71,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

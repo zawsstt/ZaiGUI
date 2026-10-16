@@ -283,5 +283,20 @@
       "interrupted": "중단됨",
       "superseded": "대체됨"
     }
+  },
+  "workflow": {
+    "running": "워크플로 실행 중",
+    "completed": "워크플로 완료",
+    "stopped": "워크플로 중지됨",
+    "untitled": "제목 없는 워크플로",
+    "actorsWorking": "서브에이전트 {{n}}개 작업 중",
+    "steps": "단계",
+    "artifacts": "산출물 {{n}}개",
+    "toggle": "접기/펼치기",
+    "artifactBtn": "산출물 ({{n}})",
+    "stop": "워크플로 중지",
+    "more": "{{n}}개 더",
+    "stepsFmt": "{{done}}/{{total}} 단계",
+    "actors": "서브에이전트 {{n}}개"
   }
 }

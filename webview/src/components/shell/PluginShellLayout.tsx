@@ -29,6 +29,12 @@ const SIDEBAR_MIN_WIDTH_PX = 232
 const SIDEBAR_MAX_WIDTH_RATIO = 0.5
 const SIDEBAR_WIDTH_KV_KEY = 'pluginShell.sidebarWidthPx'
 const SIDEBAR_COLLAPSED_KV_KEY = 'pluginShell.sidebarCollapsed'
+/** 窄屏（手机完整 GUI 远控）阈值：≤此宽度的视口侧栏走 overlay 抽屉模式。
+ *  桌面排布下 侧栏最小 232 + 主区下限 240 = 472px > 手机视口（~390-436px），
+ *  ResizeObserver「空间不足自动折叠」在手机上成为数学死锁——侧栏展开即被折回，
+ *  历史会话永远点不到（2026-10-15 真机实锤）。窄屏改浮层抽屉：侧栏 absolute
+ *  铺在主区上、不挤占宽度，自动折叠逻辑随之停用 */
+export const NARROW_VIEWPORT_PX = 640
 const RESIZE_KEYBOARD_STEP_PX = 16
 /** 中列可用空间下限（低于此值自动收起侧栏；官方对话列下限 320，插件工具窗更窄取 240） */
 const CONTENT_FLOOR_PX = 240
@@ -83,8 +89,23 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
 
   const [widthPx, setWidthPx] = useState(readStoredWidth)
   const [collapsed, setCollapsed] = useState(() => getPersisted(SIDEBAR_COLLAPSED_KV_KEY) === '1')
+  /** 窄屏检测（手机远控）：媒体查询驱动，抽屉模式总开关 */
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia(`(max-width: ${NARROW_VIEWPORT_PX}px)`).matches
+      : false,
+  )
   /** 拖拽中直写的最新宽度（pointerup 时一次性 commit 进 state） */
   const liveWidthRef = useRef(widthPx)
+
+  // 窄屏跟随视口实时切换（手机横竖屏旋转 / 桌面拖窄窗口）
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia(`(max-width: ${NARROW_VIEWPORT_PX}px)`)
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
 
   // 宽度/折叠 → CSS 变量 + 持久化（拖拽期间不经过这里，见 handleResizeMove）
   useEffect(() => {
@@ -106,7 +127,10 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
   // 变化，开侧栏不会自触发（2.0.0 挂中列导致"打开即被折叠"的自我打架，窄窗口下
   // 侧栏永远无法保持展开）；判定改为 壳宽-侧栏宽<中列下限 才收起，且用户手动
   // 展开后的窗口拉伸不再自动收（只在新一次窗口收缩越界时收）。
+  // 窄屏（手机抽屉模式）停用：侧栏 overlay 不挤占主区宽度，判定恒假即误折
+  // （232+240 > 手机视口 → 死锁折叠，历史会话点不开的根因）。
   useEffect(() => {
+    if (narrow) return
     const shell = shellRef.current
     if (!shell || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
@@ -116,7 +140,7 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
     })
     ro.observe(shell)
     return () => ro.disconnect()
-  }, [collapsed])
+  }, [collapsed, narrow])
 
   const handleResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -172,22 +196,46 @@ export function PluginShellLayout({ sidebar, header, children, sidePane, overlay
         style={{ [PANEL_WIDTH_VAR]: `${collapsed ? 0 : widthPx}px` } as React.CSSProperties}
         className="relative flex h-full min-h-0 w-full overflow-hidden bg-background text-foreground"
       >
-        {/* 左侧栏：宽度由 CSS 变量驱动；折叠时内容仍挂载但不可交互（保持滚动位置） */}
-        <div
-          data-panel=""
-          id="plugin-sidebar"
-          className={`w-[var(--plugin-sidebar-panel-width)] max-w-[50%] flex-none overflow-hidden ${
-            collapsed
-              ? 'pointer-events-none opacity-0 transition-[width,opacity] duration-200 ease-out'
-              : 'opacity-100 transition-[width,opacity] duration-200 ease-out'
-          } data-[resizing=true]:transition-none`}
-        >
-          <aside className="h-full overflow-hidden select-none" aria-hidden={collapsed}>
-            {sidebar({ collapsed, toggle: toggleSidebar })}
-          </aside>
-        </div>
+        {/* 左侧栏：宽度由 CSS 变量驱动；折叠时内容仍挂载但不可交互（保持滚动位置）。
+            窄屏（手机）改 overlay 抽屉：absolute 浮在主区上 + 半透明遮罩，点击遮罩关闭；
+            宽度取侧栏原生宽（未折叠时），折叠则不渲染抽屉 */}
+        {narrow ? (
+          collapsed ? null : (
+            <>
+              <div
+                className="absolute inset-0 z-30 bg-black/50"
+                onClick={() => setCollapsed(true)}
+                aria-hidden="true"
+              />
+              <div
+                data-panel=""
+                id="plugin-sidebar"
+                className="absolute inset-y-0 left-0 z-40 shadow-xl"
+                style={{ width: `${Math.max(widthPx, SIDEBAR_MIN_WIDTH_PX)}px`, maxWidth: '85%' }}
+              >
+                <aside className="h-full overflow-hidden select-none" aria-hidden={false}>
+                  {sidebar({ collapsed, toggle: toggleSidebar })}
+                </aside>
+              </div>
+            </>
+          )
+        ) : (
+          <div
+            data-panel=""
+            id="plugin-sidebar"
+            className={`w-[var(--plugin-sidebar-panel-width)] max-w-[50%] flex-none overflow-hidden ${
+              collapsed
+                ? 'pointer-events-none opacity-0 transition-[width,opacity] duration-200 ease-out'
+                : 'opacity-100 transition-[width,opacity] duration-200 ease-out'
+            } data-[resizing=true]:transition-none`}
+          >
+            <aside className="h-full overflow-hidden select-none" aria-hidden={collapsed}>
+              {sidebar({ collapsed, toggle: toggleSidebar })}
+            </aside>
+          </div>
+        )}
 
-        {!collapsed && (
+        {!collapsed && !narrow && (
           <div
             role="separator"
             tabIndex={0}

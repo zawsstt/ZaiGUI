@@ -170,6 +170,13 @@
     "hint": "手机连接同一 WiFi，扫码或浏览器打开以下地址——可实时查看任务进度并发送消息",
     "starting": "正在启动服务…",
     "startFailed": "启动失败：{{error}}",
-    "stop": "停止服务"
+    "stop": "停止服务",
+    "connectedTitle": "手机已连接",
+    "cardStatus": "连接状态",
+    "cardConnected": "已连接",
+    "cardDuration": "已连接时长",
+    "cardHint": "手机端可实时查看任务进度并发送消息；断开后可重新扫码接入",
+    "cardDisconnect": "断开连接",
+    "close": "关闭"
   }
 }

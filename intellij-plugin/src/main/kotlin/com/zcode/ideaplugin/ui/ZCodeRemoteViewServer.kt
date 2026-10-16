@@ -54,6 +54,9 @@ class ZCodeRemoteViewServer(
     private val clientProvider: RemoteViewDataProvider,
     /** 完整 GUI 桥（2.2.0）：把 webview op 请求转给激活 Panel 的 when(op) 分发 */
     private val remoteDispatcher: ((request: String, sink: (JsonObject) -> Unit) -> Unit)? = null,
+    /** 桥连接状态回调（2.2.4）：手机 GUI 桥 SSE 连上/断开时触发（connected, connectedAtEpochMs）。
+     *  双端绿勾 + 已连接卡片的数据源；fail-soft，回调异常不影响服务本身 */
+    private val onBridgeConnectionChanged: ((connected: Boolean, connectedAt: Long) -> Unit)? = null,
 ) {
     private val log = Logger.getInstance("ZCodePlugin")
     private var server: HttpServer? = null
@@ -68,6 +71,15 @@ class ZCodeRemoteViewServer(
     /** 完整 GUI 模式的下行通道：SSE 连接的桥应答 sink（单手机连接，后连覆盖先连） */
     @Volatile
     private var bridgeSink: ((JsonObject) -> Unit)? = null
+
+    /** 手机 GUI 桥当前连接状态 + 连接时刻（已连接卡片的展示数据源） */
+    @Volatile
+    var isBridgeConnected: Boolean = false
+        private set
+
+    @Volatile
+    var bridgeConnectedAt: Long = 0
+        private set
 
     fun start(): String? {
         if (server != null) return publicUrl()
@@ -407,9 +419,13 @@ class ZCodeRemoteViewServer(
         }
         val bytes = res.use { it.readBytes() }
         if (injectBridge) {
+            // BRIDGE_ADAPTER_JS 自身是完整 IIFE（已带分号结尾），直接嵌入即可；
+            // 旧写法 "(${BRIDGE_ADAPTER_JS})()" 双包裹产出 "((…)();)()" 语法错误脚本，
+            // 首屏 script 解析失败 → __ZCODE_CEF_QUERY__ 未注册 → React 探测不到桥
+            // 整页回退 mock（手机端"模型列表为空/假会话"的根因，2026-10-15 实测复现）
             val html = bytes.decodeToString().replace(
                 "<head>",
-                "<head>\n<script>(${BRIDGE_ADAPTER_JS})()</script>",
+                "<head>\n<script>${BRIDGE_ADAPTER_JS}</script>",
             )
             respond(ex, 200, "text/html; charset=utf-8", html)
         } else {
@@ -445,6 +461,10 @@ class ZCodeRemoteViewServer(
             }
         }
         bridgeSink = sink
+        // 2.2.4 连接状态：置位 + 回调（双端绿勾/卡片数据源）
+        isBridgeConnected = true
+        bridgeConnectedAt = System.currentTimeMillis()
+        runCatching { onBridgeConnectionChanged?.invoke(true, bridgeConnectedAt) }
         // 心跳保活：sink 失效（手机关页）时 write 抛异常 → 退出并注销
         try {
             while (server != null) {
@@ -457,6 +477,10 @@ class ZCodeRemoteViewServer(
         } catch (_: Exception) {
         } finally {
             if (bridgeSink === sink) bridgeSink = null
+            if (isBridgeConnected) {
+                isBridgeConnected = false
+                runCatching { onBridgeConnectionChanged?.invoke(false, bridgeConnectedAt) }
+            }
             runCatching { ex.close() }
         }
     }

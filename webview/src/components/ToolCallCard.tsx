@@ -29,6 +29,7 @@ import { useTick } from '@/hooks/useTick'
 import { extractTodoItems, diffTodos, findPrevTodoWriteTodos } from '@/utils/todoDiff'
 import { isAgentMessageTool, shortAgentId, parseAgentMessageReceipt } from '@/utils/agentMessage'
 import { FileIcon } from './FileIcon'
+import { WorkflowRunCard } from './WorkflowRunCard'
 import '../styles/tool-call-card.less'
 
 interface Props {
@@ -417,7 +418,15 @@ export function ToolCallCard({ part }: Props) {
     !(tool === 'ExitPlanMode' && !rawInput && !state.error) &&
     !askReviewable
 
+  // 2.2.5 DWF 工作流运行富卡（官方样式复刻）：CreateWorkflow 工具调用整体替换
+  // 默认渲染——头部/步骤圆点线/子代理胶囊/产物由 WorkflowRunCard 承担
+  const isWorkflowTool = tool.toLowerCase() === 'createworkflow'
+  const workflowName = typeof input?.name === 'string' ? input.name : undefined
+
   return (
+    isWorkflowTool ? (
+      <WorkflowRunCard callId={part.callID ?? ''} inputName={workflowName} />
+    ) : (
     <div className={`tool-card tool-card--${badge.cls}`}>
       <div
         className="tool-card__header"
@@ -933,6 +942,7 @@ export function ToolCallCard({ part }: Props) {
         </div>
       )}
     </div>
+    )
   )
 }
 

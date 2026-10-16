@@ -876,6 +876,9 @@ interface StoreState {
   remoteViewUrl: string | null
   /** 手机远控查看：启动失败原因（remoteViewStarted 应答 error） */
   remoteViewError: string | null
+  /** 手机 GUI 桥连接状态（2.2.4）：绿勾角标 + 已连接卡片；connectedAt=连接时刻 epoch ms */
+  remoteSessionConnected: boolean
+  remoteSessionConnectedAt: number | null
   /** 清理/概览请求在途（防重复点击；含失败回滚窗口）*/
   browserBusy: 'cache' | 'all' | 'overview' | null
   browserError: string | null
@@ -1577,6 +1580,8 @@ export const useStore = create<StoreState>((set, get) => ({
   browserConfig: null,
   remoteViewUrl: null,
   remoteViewError: null,
+  remoteSessionConnected: false,
+  remoteSessionConnectedAt: null,
   browserBusy: null,
   browserError: null,
   browserCleared: null,
@@ -3679,6 +3684,16 @@ export function handleResponse(
   get: () => StoreState,
 ) {
   switch (msg.op) {
+    case 'sessionsChanged': {
+      // 2.2.4 双端同步：手机端（远控 /app）createSession/subscribe/send/stop 等成功后，
+      // Java 侧向桌面标签广播此 op——重拉会话列表让新会话/状态变化在桌面可见。
+      // 流式中的会话不重拉（正在收 delta 的回合列表重拉会闪；turn.completed 后
+      // 的全量落地事件链自会刷新）；空闲才拉，幂等收敛
+      if (get().streaming) break
+      get().loadSessions()
+      break
+    }
+
     case 'listSessions': {
       // 标题合并优先级：手动重命名（persist）> 服务端正式标题（顺带清临时标题）
       // > 本地临时标题（乐观占位，见 sendMessage）> 上一帧完整标题（防服务端空值
@@ -5189,8 +5204,17 @@ export function handleResponse(
       set({ remoteViewUrl: msg.url ?? null, remoteViewError: msg.error ?? null })
       break
 
+    case 'remoteSessionConnected':
+      // 手机 GUI 桥连上（2.2.4，双端广播）：绿勾角标 + 已连接卡片数据源
+      set({ remoteSessionConnected: true, remoteSessionConnectedAt: msg.connectedAt ?? Date.now() })
+      break
+
+    case 'remoteSessionDisconnected':
+      set({ remoteSessionConnected: false, remoteSessionConnectedAt: null })
+      break
+
     case 'remoteViewStopped':
-      set({ remoteViewUrl: null, remoteViewError: null })
+      set({ remoteViewUrl: null, remoteViewError: null, remoteSessionConnected: false, remoteSessionConnectedAt: null })
       break
 
     case 'browserDataCleared':

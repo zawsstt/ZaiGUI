@@ -823,6 +823,50 @@ if (!window.__ZCODE_LOG_HOOK__) {
         handleJsMessage(request, sink)
     }
 
+    /** 远控侧会触发桌面可见状态变更的 op（成功应答后触发 afterRemoteStructureChange）*/
+    private val REMOTE_STRUCTURE_OPS = setOf(
+        "createSession", "subscribe", "send", "stop", "steerMessage", "setModel",
+        "setMode", "setThoughtLevel", "forkSession",
+    )
+
+    /**
+     * 远控结构变更后的桌面同步（2.2.4）：手机端新建/切换/发送会话成功后，
+     * 向所有已开桌面标签推送 sessionsChanged（前端重拉列表），当前会话若被
+     * 手机端 subscribe 则补一条标签流式状态。广播 fail-soft、幂等（前端
+     * listSessions 重拉是全量替换，天然收敛）。
+     */
+    private fun afterRemoteStructureChange(op: String) {
+        try {
+            val msgJson = Json.encodeToString(JsonObject.serializer(), buildJsonObject {
+                put("op", "sessionsChanged")
+                put("source", "remote")
+                put("action", op)
+            })
+            // 复用 sendToJs 的转义规则（内容固定无特殊字符，双保险仍做全量转义）
+            val escaped = msgJson
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t")
+            SwingUtilities.invokeLater {
+                activePanels.forEach { panel ->
+                    try {
+                        if (panel.disposed || !panel::jbCefBrowser.isInitialized) return@forEach
+                        panel.jbCefBrowser.cefBrowser.executeJavaScript(
+                            "try { var __m = JSON.parse(\"$escaped\"); window.zcodeBridge && window.zcodeBridge.onMessage(__m); } catch(e) {}",
+                            "zcode-remote-sync", 0
+                        )
+                    } catch (e: Exception) {
+                        log.warn("Remote structure sync push failed: ${e.message}")
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            log.warn("afterRemoteStructureChange failed: ${e.message}")
+        }
+    }
+
     private fun handleJsMessage(request: String, remoteSink: ((JsonObject) -> Unit)?) {
         try {
             val msg = json.parseToJsonElement(request).jsonObject
@@ -993,6 +1037,13 @@ if (!window.__ZCODE_LOG_HOOK__) {
                     }
                     log.info("op=$op handled, sending back to JS")
                     reply(result, remoteSink)
+                    // 2.2.4 远控侧结构变更同步：手机端创建/订阅/发送/停止/切模型后，
+                    // 桌面所有标签重拉会话列表与流式订阅（否则"手机操作桌面无感知"：
+                    // 新会话不出现、桌面看不到进行中的回合）。仅 remoteSink 在场时触发，
+                    // 桌面自己的请求不受影响（应答已直达本标签）
+                    if (remoteSink != null && op in REMOTE_STRUCTURE_OPS) {
+                        afterRemoteStructureChange(op)
+                    }
                 } catch (e: com.zcode.ideaplugin.env.EnvCheckException) {
                     // 环境前置检查失败：附带完整 EnvStatus，前端据此渲染环境提醒条
                     log.warn("op=$op env check failed: ${e.message}")
@@ -1735,19 +1786,31 @@ if (!window.__ZCODE_LOG_HOOK__) {
      * 与内部 sendToJs 同链路（invokeLater + executeJavaScript）。
      */
     fun pushToWebview(msg: JsonObject) {
-        // 2.2.0 远控镜像：IDE 侧事件流同步到手机端完整 GUI（bridgeSink 在场时；fail-soft）
-        runCatching { project.zCodeService().mirrorToRemoteView(msg) }
+        // 2.2.4：手机镜像已内聚到 sendToJs（普通推送统一镜像），此处不再重复 mirror
         sendToJs(msg)
     }
 
     /** Java → JS：把消息推给前端 */
-    /** 应答回传：远程桥在场走 sink（手机端），否则走 JCEF sendToJs */
+    /** 应答回传：远程桥在场走 sink（手机端），否则走 JCEF sendToJs。
+     *  2.2.4 双端同步：remote 请求的应答同时投给桌面（sendToJs），否则手机端
+     *  createSession/subscribe/send 的应答桌面收不到——桌面会话列表、订阅簿记
+     *  全部脱节（"手机操作桌面无感知"的根因之一）。mirrorRemote=false 防同一条
+     *  应答经 sendToJs 的镜像通道再投手机一次（remoteSink 已直投） */
     private fun reply(msg: JsonObject, remoteSink: ((JsonObject) -> Unit)?) {
-        if (remoteSink != null) remoteSink(msg) else sendToJs(msg)
+        if (remoteSink != null) {
+            remoteSink(msg)
+            sendToJs(msg, mirrorRemote = false)
+        } else sendToJs(msg)
     }
 
-    private fun sendToJs(msg: JsonObject) {
-        // 懒加载标签未激活（JCEF 未创建）：丢弃推送，激活后前端 subscribe 拉全量恢复
+    private fun sendToJs(msg: JsonObject, mirrorRemote: Boolean = true) {
+        // 2.2.5 远控镜像先于 JCEF 检查：桌面懒加载标签未激活（JCEF 未创建）时提前
+        // return 会连带丢掉手机端镜像——手机先连上桥、桌面标签未打开的场景下，
+        // remoteSessionConnected 等推送手机永远收不到（绿勾不亮的根因）
+        if (mirrorRemote) {
+            runCatching { project.zCodeService().mirrorToRemoteView(msg) }
+        }
+        // 懒加载标签未激活（JCEF 未创建）：丢弃桌面推送，激活后前端 subscribe 拉全量恢复
         if (!::jbCefBrowser.isInitialized) {
             log.info("sendToJs skipped (JCEF not created, lazy tab not active) op=${msg["op"]?.jsonPrimitive?.content}")
             return
@@ -4931,6 +4994,10 @@ if (cliGeneration == com.zcode.ideaplugin.protocol.ProtocolGeneration.NEW) {
      * 必须在 EDT 线程调 executeJavaScript（JCEF 要求），但合并后调用频率已降到 60fps，可接受。
      */
     private fun sendToJsDirect(msg: JsonObject) {
+        // 2.2.4 远控镜像补全：流式事件（streamEvent/streamBatch）此前只走 JCEF，
+        // 手机端永远收不到 → 发送后一直转圈、桌面早已回复。mirror 内部判
+        // bridgeSink 在场与否，无连接时零开销
+        runCatching { project.zCodeService().mirrorToRemoteView(msg) }
         // 懒加载标签未激活（JCEF 未创建）：丢弃流式推送
         if (!::jbCefBrowser.isInitialized) return
         val jsonStr = Json.encodeToString(JsonObject.serializer(), msg)

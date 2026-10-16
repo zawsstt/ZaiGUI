@@ -1193,3 +1193,113 @@
     color: var(--text-primary);
   }
 }
+
+/* ===== 2.2.10 窄屏适配（手机完整 GUI 远控） =====
+ * 手机实测两处塌陷：①工具行（搜索+刷新+「+渠道」）不换行，蓝色渠道钮被挤出面板右侧；
+ * ②provider 卡片主行的激活 key 值（word-break:break-all + 无 flex 基准）在挤缩到
+ * 近零宽后逐字竖排（「e 5 c d 9 1 …」），元信息/baseURL 同样列状碎裂。
+ * 窄屏规则：工具行与主行/激活 key 行全部允许换行；激活 key 值独占整行（word-break
+ * 保留，长 key 在整行内正常折行）；搜索框独占一行，操作钮换到下一行。 */
+@media (max-width: 640px) {
+  .model-list-view {
+    &__toolbar-row {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+
+    &__search {
+      flex: 1 1 100%;
+      max-width: none;
+    }
+
+    &__provider-main {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    /* 渠道计数不再用 margin-left:auto 顶到行尾（换行后会把行撑歪） */
+    &__provider-count {
+      margin-left: 0;
+    }
+
+    &__active-key {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    /* 激活 key 值独占整行：不再是「缩到 0 宽逐字竖排」的那一列文字 */
+    &__active-key-value {
+      flex: 1 1 100%;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+
+    &__provider-meta {
+      row-gap: 3px;
+    }
+
+    &__provider-id,
+    &__provider-url {
+      flex: 1 1 100%;
+    }
+
+  }
+}
+
+/* ===== 2.2.12 手机端模型页：双栏塌成单栏 =====
+ * 实测 390px 视口：--dual 的 224px 左导航 + minmax(0,1fr) 把右栏（渠道卡片）压到
+ * 119px 宽——卡片内文字逐字竖排（e/5/c/d/9/1…），无横向阅读逻辑。手机端改单栏：
+ * 左导航横滑一行，右栏占满整宽；渠道卡片与模型行恢复横向单行省略。 */
+@media (max-width: 640px) {
+  .model-list-view--dual {
+    grid-template-columns: minmax(0, 1fr);
+
+    .model-list-view__main-col {
+      border-left: none;
+    }
+  }
+
+  /* 左导航：组头隐藏（与设置导航同规则），条目横排一行可滑 */
+  .model-list-view--dual .mlv-nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .model-list-view--dual .mlv-nav__group {
+    flex-direction: row;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .model-list-view--dual .mlv-nav__group-title {
+    display: none;
+  }
+
+  .model-list-view--dual .mlv-nav__item {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  /* 渠道卡片：全宽 + 横向阅读（单行省略）。上轮已加的换行规则保留，此处只保证宽度不再被压 */
+  .model-list-view__list,
+  .model-list-view__provider {
+    width: 100%;
+  }
+
+  /* 激活 key 值：整行单行省略而不是逐字折行（横向阅读逻辑） */
+  .model-list-view__active-key-value {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+}

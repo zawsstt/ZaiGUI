@@ -283,5 +283,20 @@
       "interrupted": "进程中断",
       "superseded": "已被修订替代"
     }
+  },
+  "workflow": {
+    "running": "工作流运行中",
+    "completed": "工作流已完成",
+    "stopped": "工作流已停止",
+    "untitled": "未命名工作流",
+    "actorsWorking": "{{n}} 个子代理工作中",
+    "steps": "步",
+    "artifacts": "{{n}} 个产物",
+    "toggle": "收起/展开",
+    "artifactBtn": "产物 ({{n}})",
+    "stop": "停止工作流",
+    "more": "还有 {{n}} 个",
+    "stepsFmt": "{{done}}/{{total}} 步",
+    "actors": "{{n}} 个子代理"
   }
 }

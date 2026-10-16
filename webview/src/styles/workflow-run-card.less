@@ -1,0 +1,189 @@
+/**
+ * WorkflowRunCard 样式（2.2.10：官方 ZCode styles.css 的 wf-* 运动词汇移植）
+ *
+ * 来源：ZCode/packages/ui/src/styles.css —— 只搬本卡用到的部分：
+ * .wf-motion 时长/缓动变量、.animated-gradient-text 扫光、.wf-arrive/.wf-swap/.wf-mark
+ * 入场动画、.wf-lamp/.wf-lamp-running（含 wf-beat 心跳）、.wf-ink/.wf-station 过渡、
+ * .wf-pill* 药丸悬停。色值全部走 token（zai 双主题自动适配）。
+ */
+
+/* ===== 运动词汇（官方 .wf-motion） ===== */
+.wf-motion {
+  --wf-t-fast: 120ms;
+  --wf-t-base: 160ms;
+  --wf-t-enter: 200ms;
+  --wf-t-ink: 320ms;
+  --wf-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --wf-beat: 1.6s;
+}
+
+/* ===== 种类词扫光（官方 .animated-gradient-text + gradient-flow） ===== */
+.animated-gradient-text {
+  display: inline-block;
+  background: linear-gradient(
+    90deg,
+    var(--animated-gradient-text-strong) 0%,
+    var(--animated-gradient-text-strong) 34%,
+    var(--animated-gradient-text-soft) 50%,
+    var(--animated-gradient-text-strong) 66%,
+    var(--animated-gradient-text-strong) 100%
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-flow 4s linear infinite;
+  will-change: background-position;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+/* ===== 入场 / 换词（官方 wf-arrive / wf-swap / wf-mark） ===== */
+.wf-arrive {
+  animation: wf-arrive var(--wf-t-enter, 200ms) var(--wf-ease, ease);
+}
+@keyframes wf-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.wf-swap {
+  display: inline-block;
+  animation: wf-swap var(--wf-t-enter, 200ms) var(--wf-ease, ease);
+}
+@keyframes wf-swap {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.wf-mark {
+  transform-origin: center;
+  animation: wf-mark 180ms var(--wf-ease, ease);
+  transition:
+    opacity var(--wf-t-base, 160ms) var(--wf-ease, ease),
+    transform var(--wf-t-base, 160ms) var(--wf-ease, ease);
+}
+@keyframes wf-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* ===== 站台行（官方 .wf-station / .wf-lamp / .wf-ink） ===== */
+.wf-station {
+  transition: color var(--wf-t-base, 160ms) var(--wf-ease, ease);
+}
+
+.wf-lamp {
+  transition:
+    background-color var(--wf-t-ink, 320ms) var(--wf-ease, ease),
+    border-color var(--wf-t-ink, 320ms) var(--wf-ease, ease),
+    box-shadow var(--wf-t-base, 160ms) var(--wf-ease, ease);
+}
+
+/* 正在运行的灯：常亮 3px 光晕 + 每 1.6s 一下心跳（灯鼓到 1.12 倍、光环涨到 8px 淡尽） */
+.wf-lamp-running {
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--color-warning) 20%, transparent),
+    0 0 0 3px transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wf-lamp-running {
+    animation: wf-beat var(--wf-beat, 1.6s) var(--wf-ease, ease-in-out) infinite;
+  }
+}
+
+@keyframes wf-beat {
+  0% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--color-warning) 20%, transparent),
+      0 0 0 3px color-mix(in oklab, var(--color-warning) 35%, transparent);
+  }
+  12% {
+    transform: scale(1.12);
+  }
+  40% {
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--color-warning) 20%, transparent),
+      0 0 0 8px color-mix(in oklab, var(--color-warning) 0%, transparent);
+  }
+}
+
+.wf-ink {
+  transition:
+    stroke var(--wf-t-ink, 320ms) var(--wf-ease, ease),
+    fill var(--wf-t-ink, 320ms) var(--wf-ease, ease),
+    border-color var(--wf-t-ink, 320ms) var(--wf-ease, ease);
+}
+
+/* ===== 药丸（官方 .wf-pill*） ===== */
+.wf-pill {
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    background-color var(--wf-t-base, 160ms) var(--wf-ease, ease),
+    box-shadow var(--wf-t-base, 160ms) var(--wf-ease, ease),
+    transform var(--wf-t-fast, 120ms) var(--wf-ease, ease);
+}
+
+.wf-pill-name {
+  transition: color var(--wf-t-base, 160ms) var(--wf-ease, ease);
+}
+
+/* 瓦片脸：官方 .wf-face 的最小形态（尺寸/收缩由 tailwind 类给） */
+.wf-face {
+  min-width: 16px;
+  min-height: 16px;
+  flex-shrink: 0;
+}
+
+/* ===== 横滚容器：细滚动条，悬停加粗（官方 .wf-scroller 观感） ===== */
+.wf-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-primary, rgba(128, 128, 128, 0.35)) transparent;
+}
+.wf-scroller::-webkit-scrollbar {
+  height: 2px;
+}
+.wf-scroller:hover::-webkit-scrollbar {
+  height: 4px;
+}
+.wf-scroller::-webkit-scrollbar-thumb {
+  background: var(--border-primary, rgba(128, 128, 128, 0.35));
+  border-radius: 9999px;
+}
+
+/* ===== reduced-motion：循环动画归零，保留静态帧 ===== */
+@media (prefers-reduced-motion: reduce) {
+  .wf-arrive,
+  .wf-swap,
+  .wf-mark {
+    animation: none;
+  }
+  .animated-gradient-text {
+    animation: none;
+  }
+}

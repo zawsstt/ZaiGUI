@@ -1391,6 +1391,11 @@ export interface AutoArchiveRecord {
 
 export type JavaResponse =
   | { op: 'listSessions'; sessions: SessionInfo[] }  | { op: 'createSession'; sessionId: string }
+  /** 2.2.4 双端同步：手机端结构变更（新建/订阅/发送/停止等）后向桌面标签广播，触发重拉会话列表 */
+  | { op: 'sessionsChanged'; source: 'remote'; action: string }
+  /** 手机 GUI 桥连接状态（2.2.4，双端广播）：绿勾角标 + 已连接卡片 */
+  | { op: 'remoteSessionConnected'; connectedAt: number }
+  | { op: 'remoteSessionDisconnected'; connectedAt: number }
   | { op: 'tabSessionCleared' }
   /** forkSession 应答：新会话由前端 openSessionNewTab 承载（与历史打开编排一致）*/
   | { op: 'sessionForked'; forkedSessionId: string; parentSessionId?: string }

@@ -163,3 +163,70 @@
     overflow: hidden; /* UsageView 内部自己滚动 */
   }
 }
+
+/* ===== 2.2.5 窄屏适配（手机完整 GUI 远控） =====
+ * 232px 边栏 + 内容区在 ~436px 视口下内容只剩 ~200px：统计卡片互相遮挡、
+ * 标题竖排断行、「每日/每周」胶囊压到卡片外（真机截图实锤）。窄屏下边栏
+ * 改顶部横向滚动条（图标+文字一排滑），内容区占满全宽、内边距收窄 */
+@media (max-width: 640px) {
+  .settings-view {
+    &__main {
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    &__sidebar {
+      width: auto;
+      flex-shrink: 0;
+      flex-direction: row;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-right: none;
+      border-bottom: 1px solid var(--border-primary);
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    &__nav-group {
+      flex-direction: row;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    &__nav-group-title {
+      padding: 0 4px 0 8px;
+      white-space: nowrap;
+      color: var(--text-tertiary);
+    }
+
+    &__nav-item {
+      height: 34px;
+      padding: 0 12px;
+      white-space: nowrap;
+      border-radius: 8px;
+      flex-shrink: 0;
+
+      &.active::before {
+        display: none; /* 顶栏横排下左侧指示条无意义，active 背景色已足够 */
+      }
+    }
+
+    &__content {
+      padding: 12px 12px 0;
+    }
+  }
+}
+
+/* ===== 2.2.12 手机端导航：去掉分组标签（用户裁决） =====
+ * 「基础设置 / Agent 能力 / 数据与统计 / 插件扩展」四个分组标题混在横排导航里，
+ * 与导航项高度不一致造成上下交错（真机截图实锤）。手机端直接隐藏分组标题——
+ * 导航只剩统一高度的功能项，一行等高、可横滑。 */
+@media (max-width: 640px) {
+  .settings-view {
+    &__nav-group-title {
+      display: none;
+    }
+  }
+}

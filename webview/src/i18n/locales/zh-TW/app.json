@@ -168,6 +168,13 @@
     "hint": "手機連接同一 Wi-Fi，掃碼或瀏覽器開啟以下網址——可即時查看任務進度並傳送訊息",
     "starting": "正在啟動服務…",
     "startFailed": "啟動失敗：{{error}}",
-    "stop": "停止服務"
+    "stop": "停止服務",
+    "connectedTitle": "手機已連線",
+    "cardStatus": "連線狀態",
+    "cardConnected": "已連線",
+    "cardDuration": "已連線時長",
+    "cardHint": "手機端可即時查看任務進度並傳送訊息；斷開後可重新掃碼接入",
+    "cardDisconnect": "斷開連線",
+    "close": "關閉"
   }
 }

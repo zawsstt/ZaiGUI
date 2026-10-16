@@ -810,6 +810,46 @@
   user-select: none;
 }
 
+/* ===== 手机端（完整 GUI 远控 /app，窄视口）：模型下拉改底部弹层 =====
+ * 桌面规则向上弹（bottom: calc(100%+4px)）在手机上两头被裁：输入框贴视口底，
+ * 展开子菜单后 max-height 264px 的面板上沿超出视口（实测 bottom 溢出 200px+）；
+ * 触屏也没有 hover 临时展开，渠道展开全靠点击。≤640px 视口改 fixed 底部弹层：
+ * 宽近全屏、高上限 60vh 内部滚动、圆角只留顶部，桌面（JCEF 面板通常 >640px）不受影响 */
+@media (max-width: 640px) {
+  .selector-dropdown {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: 60vh;
+    border-radius: 10px 10px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+
+  /* 触控目标放大：桌面 3px 垂直内边距在手机上难点中 */
+  .selector-dropdown-item,
+  .selector-dropdown-submenu-row {
+    padding-top: 9px;
+    padding-bottom: 9px;
+    font-size: 13px;
+  }
+
+  .selector-dropdown-item--nested {
+    padding-left: 24px;
+  }
+
+  .selector-dropdown-header-title {
+    font-size: 13px;
+  }
+}
+
 .selector-dropdown-refresh,
 .selector-dropdown-manage {
   flex: 1;

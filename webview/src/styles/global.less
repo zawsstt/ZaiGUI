@@ -27,6 +27,118 @@ body,
   font-size: 13px;
 }
 
+/* ===== 表单控件 UA 外观重置（2.2.4，等效 Tailwind preflight 的按钮部分） =====
+ * 项目未引入 tailwind prelight（见 main.tsx tokens 注释），button/select 等
+ * 保留 UA 默认外观：Chromium 的 buttonface 在浅色 color-scheme 下是
+ * rgb(240,240,240)——暗色主题里侧栏「新建任务/搜索/自动化/插件市场/设置」等
+ * 无背景类的 Tailwind 按钮全部渲染成白块，白底上浅灰文字不可读（手机端尤甚，
+ * 2026-10-15 真机反馈）。桌面 JCEF 与手机浏览器同源 Chromium，双端同时中招。
+ * 这里只重置控件本身（背景/边框/字体继承/触摸高亮），不引入完整 preflight
+ * （标题字号/列表样式等全局回归面太大）。已有显式背景的 .btn-* / 少数原生
+ * input 不受影响：transparent 只是移除 UA 白底，组件自己的类照常生效。 */
+button,
+select {
+  background-color: transparent;
+  border: none;
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== 通用确认弹窗壳（cc-gui modal-overlay/modal-content）=====
+ * 2.2.8 自 history-view.less 迁入：ConfirmDialog/RemoteViewDialog 等 portal 到 body
+ * 后不经过任何单一视图的 import 链，modal 壳样式必须全局加载——留在懒加载 chunk 里时，
+ * 未加载过该视图的页面上 .modal-overlay 是 position:static，弹窗整体掉出视口
+ * （桌面端"二维码弹窗打不开"根因，CDP 实测 dlgRect.y=视口高）。z-index 提到 20000：
+ * 压过输入框下拉(10000)/相关浮层(10010/1200)，portal 后弹窗恒在最上。 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20000;
+}
+
+.modal-content {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  padding: 20px;
+  min-width: 320px;
+  max-width: 420px;
+  max-height: min(80vh, 640px);
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg, var(--shadow-card));
+
+  h3 {
+    font-size: 15px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+  }
+
+  p {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    line-height: 1.6;
+    margin-bottom: 16px;
+    // 多行时自动平衡断行：防止中文文案行尾孤字（如「响。」单独成行），
+    // Chromium 114+ 支持，低版本忽略无害
+    text-wrap: balance;
+  }
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modal-btn {
+  padding: 6px 16px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid transparent;
+}
+
+.modal-btn-cancel {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border-color: var(--border-secondary);
+
+  &:hover {
+    background: var(--bg-hover);
+  }
+}
+
+.modal-btn-primary {
+  background: var(--accent-primary);
+  color: #fff;
+
+  &:hover {
+    background: var(--accent-primary-hover);
+  }
+}
+
+.modal-btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+
+  &:hover {
+    background: #c62b2b;
+  }
+}
+
 /* 字号缩放：#root 用 transform: scale（纯视觉变换，不参与布局计算）。
  * 不用 cc-gui 的 zoom 方案——本插件 JCEF 的 Chromium 中 zoom 不缩放元素自身的
  * 百分比 used width：calc(100%/0.9) 的 831px 直接成为最终宽度，缩小时右侧超宽被裁、
@@ -423,4 +535,107 @@ body {
   &__error {
     color: var(--status-error);
   }
+}
+
+/* ===== 2.2.5 手机已连接状态：按钮下方悬浮绿点 + 已连接卡片 ===== */
+
+/* 顶栏手机按钮：绿点悬浮在按钮正下方。锚定方案：绿点是按钮的相邻兄弟节点，
+   由按钮自身（.remote-connected, position:relative）出偏移基准不可行——
+   兄弟节点无法相对它定位；因此绿点用 fixed + JS 不可取，改为纯 CSS：
+   .header-right 本身 relative，绿点 absolute 无法知道按钮 x 坐标。
+   最终采用负 margin 方案：header-right 的 gap 不变，绿点 13px 宽 +
+   margin-left 负值压回按钮中轴、绝对定位 top 让其落到按钮下缘外。
+   简化且稳：绿点挂 header（relative）之后由 ChatHeader 内联 style
+   计算位置不可行——直接让绿点 absolute 相对按钮：把绿点放进 button 里、
+   bottom:-5px 且 left:50% 平移，即"悬浮在按钮下方"且不遮图标本体 */
+.remote-connected {
+  overflow: visible;
+}
+
+.remote-connected-float {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--status-success, #4caf50);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: remote-float-in 0.25s ease-out;
+  z-index: 5;
+}
+
+.remote-connected-float svg {
+  width: 9px;
+  height: 9px;
+}
+
+@keyframes remote-float-in {
+  from { transform: translateX(-50%) scale(0.4); opacity: 0; }
+  to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+/* 已连接卡片：展示向（状态/时长）+ 提示 */
+.remote-view-connected {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 10px;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  &__label {
+    font-size: var(--fs-body);
+    color: var(--text-tertiary);
+  }
+
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    color: var(--status-success, #4caf50);
+  }
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--status-success, #4caf50);
+    animation: remote-pulse 1.6s ease-in-out infinite;
+  }
+
+  &__value {
+    font-size: var(--fs-section-title);
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.remote-view-connected__hint {
+  font-size: var(--fs-hint);
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes remote-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }

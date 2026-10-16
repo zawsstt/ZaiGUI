@@ -877,7 +877,7 @@ let _mockDwfRuns: import('../types/messages').DwfRunItem[] | null = null
 function mockDwfRuns(): import('../types/messages').DwfRunItem[] {
   if (!_mockDwfRuns) {
     _mockDwfRuns = [
-      { runId: 'dwf-mock-run-5', label: '发版检查', status: 'running', updatedAt: Date.now() - 40_000, resumable: false },
+      { runId: 'dwf-mock-run-5', toolCallId: 'call_mock_dwf', label: '发版检查', status: 'running', updatedAt: Date.now() - 40_000, resumable: false },
       { runId: 'dwf-mock-run-4', label: '依赖升级巡检', status: 'stopped', stopReason: 'provider', failureCode: 'ProviderStop', failureMessage: 'provider 429 限流停驻（mock）：解决原因后可恢复续跑', updatedAt: Date.now() - 3_600_000, resumable: true },
       { runId: 'dwf-mock-run-3', label: '并行评审改动文件', status: 'stopped', stopReason: 'user', updatedAt: Date.now() - 7_200_000, resumable: true },
       { runId: 'dwf-mock-run-2', label: '文档站点生成', status: 'completed', updatedAt: Date.now() - 26 * 3600_000, resumable: false },
@@ -887,21 +887,27 @@ function mockDwfRuns(): import('../types/messages').DwfRunItem[] {
   return _mockDwfRuns
 }
 
-/** run 事件 journal mock：按 runId 生成固定序列（sequence 1..n，分页按 afterSequence 过滤）*/
+/** run 事件 journal mock：按 runId 生成固定序列（sequence 1..n，分页按 afterSequence 过滤）
+ *  2.2.12：事件词汇与真实引擎对齐（连字符命名 + 载荷结构，见 dynamic-workflow types.d.ts）
+ *  —— 工作流卡（WorkflowRunCard）按真实词汇折叠，mock 用旧词会让卡片折叠为空。 */
 function mockDwfEventsFor(runId: string): import('../types/messages').DwfRunEvent[] {
-  const label = mockDwfRuns().find((r) => r.runId === runId)?.label ?? runId
+  void runId
   return [
-    { sequence: 1, type: 'run-started', payload: { label, phases: ['并行评审改动文件', '复核并产出报告'] } },
-    { sequence: 2, type: 'phase-entered', payload: { name: '并行评审改动文件' } },
-    { sequence: 3, type: 'actor-created', payload: { actor: '代码评审员', ordinal: 0 } },
-    { sequence: 4, type: 'node-started', payload: { actor: '代码评审员', ordinal: 0 } },
-    { sequence: 5, type: 'node-completed', payload: { actor: '代码评审员', ordinal: 0, tokens: 41200 } },
+    {
+      sequence: 1,
+      type: 'run-launched',
+      payload: { toolCallId: 'call_mock_dwf', phaseNames: ['并行评审改动文件', '复核并产出报告'] },
+    },
+    { sequence: 2, type: 'phase-entered', payload: { name: '并行评审改动文件', ordinal: 1 } },
+    { sequence: 3, type: 'actor-created', payload: { actor: { siteId: 'a1', ordinal: 0 }, name: '代码评审员', phaseName: '并行评审改动文件' } },
+    { sequence: 4, type: 'node-queued', payload: { instance: { siteId: 'n1', ordinal: 0 }, kind: 'ask', actor: { siteId: 'a1', ordinal: 0 }, phaseName: '并行评审改动文件' } },
+    { sequence: 5, type: 'node-settled', payload: { instance: { siteId: 'n1', ordinal: 0 }, outcome: 'ok' } },
     { sequence: 6, type: 'log', payload: { message: '首份评审完成：3 个问题（mock）' } },
-    { sequence: 7, type: 'actor-created', payload: { actor: '复核员', ordinal: 1 } },
-    { sequence: 8, type: 'node-started', payload: { actor: '复核员', ordinal: 1 } },
-    { sequence: 9, type: 'node-completed', payload: { actor: '复核员', ordinal: 1, tokens: 18700 } },
-    { sequence: 10, type: 'phase-entered', payload: { name: '复核并产出报告' } },
-    { sequence: 11, type: 'usage-updated', payload: { spentTokens: 59900, nodesObserved: 2 } },
+    { sequence: 7, type: 'actor-created', payload: { actor: { siteId: 'a2', ordinal: 0 }, name: '复核员', phaseName: '并行评审改动文件' } },
+    { sequence: 8, type: 'node-queued', payload: { instance: { siteId: 'n2', ordinal: 0 }, kind: 'ask', actor: { siteId: 'a2', ordinal: 0 }, phaseName: '并行评审改动文件' } },
+    { sequence: 9, type: 'node-settled', payload: { instance: { siteId: 'n2', ordinal: 0 }, outcome: 'ok' } },
+    { sequence: 10, type: 'phase-entered', payload: { name: '复核并产出报告', ordinal: 1 } },
+    { sequence: 11, type: 'usage-updated', payload: { spentTokens: 59900 } },
     { sequence: 12, type: 'run-settled', payload: { status: 'stopped', stopReason: 'user' } },
   ]
 }
@@ -1573,6 +1579,18 @@ function mockResponse(req: JavaRequest): JavaResponse | null {
                   status: 'completed',
                   input: { description: '读取 README.md 并总结项目现状', subagent_type: 'Explore' },
                   time: { start: Date.now() - 52000, end: Date.now() - 49000 },
+                },
+              },
+              // （mock）CreateWorkflow —— 2.2.12 工作流运行富卡数据源（toolCallId 关联
+              // dwf-mock-run-5 的 mock run；卡片折叠 run-launched/phase-entered/actor-created 事件）
+              {
+                type: 'tool',
+                callID: 'call_mock_dwf',
+                tool: 'CreateWorkflow',
+                state: {
+                  status: 'running',
+                  input: { name: '发版检查', script: 'phase("并行评审改动文件")\nconst reviews = await Promise.all(...)\nphase("复核并产出报告")\nreturn { confirmed }' },
+                  time: { start: Date.now() - 40000 },
                 },
               },
               {

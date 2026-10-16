@@ -417,6 +417,16 @@ class ZCodeServiceImpl(private val project: Project) : ZCodeService, com.intelli
                 if (panel != null) panel.dispatchRemote(request, sink)
                 else sink(buildJsonObject { put("op", "error"); put("message", "no active tab - open the ZCode tool window once") })
             },
+            // 2.2.4 桥连接状态回调：手机 GUI 连上/断开 → 向桌面所有标签广播
+            // remoteSessionConnected/Disconnected（绿勾 + 已连接卡片的数据源）；
+            // 手机端经 mirror 同一份推送（connectedAt 相同，双端展示一致）
+            onBridgeConnectionChanged = { connected, connectedAt ->
+                val msg = buildJsonObject {
+                    put("op", if (connected) "remoteSessionConnected" else "remoteSessionDisconnected")
+                    put("connectedAt", connectedAt)
+                }
+                panels.forEach { panel -> runCatching { panel.pushToWebview(msg) } }
+            },
         )
         val url = s.start() ?: return null
         remoteViewServer = s

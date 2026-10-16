@@ -283,5 +283,20 @@
       "interrupted": "Interrupted",
       "superseded": "Superseded"
     }
+  },
+  "workflow": {
+    "running": "Workflow running",
+    "completed": "Workflow completed",
+    "stopped": "Workflow stopped",
+    "untitled": "Untitled workflow",
+    "actorsWorking": "{{n}} subagents working",
+    "steps": "steps",
+    "artifacts": "{{n}} artifacts",
+    "toggle": "Collapse/expand",
+    "artifactBtn": "Artifacts ({{n}})",
+    "stop": "Stop workflow",
+    "more": "{{n}} more",
+    "stepsFmt": "{{done}}/{{total}} steps",
+    "actors": "{{n}} subagents"
   }
 }

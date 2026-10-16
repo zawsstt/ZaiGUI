@@ -163,8 +163,8 @@ class ZCodeToolWindowFactory : ToolWindowFactory, DumbAware {
     }
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        // 侧边栏标签显示名（id 保持 "ZCode" 供 getToolWindow 查找，显示名改为 ZC GUI）
-        toolWindow.stripeTitle = "ZC GUI"
+        // 侧边栏标签显示名（id 保持 "ZCode" 供 getToolWindow 查找；2.2.5 显示名对齐品牌 Zai GUI）
+        toolWindow.stripeTitle = "Zai GUI"
         ensureCdpPortForBrowserUse()
         val cm = toolWindow.contentManager
 

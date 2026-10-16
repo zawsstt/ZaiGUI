@@ -64,7 +64,7 @@ function SessionRowInner({ session, active, onSelect, onArchive }: Props) {
           onSelect(session)
         }
       }}
-      className={`group/row flex min-h-8 cursor-pointer items-center gap-2 rounded-lg py-1 pl-2.5 pr-1 transition-colors ${
+      className={`group/row flex min-h-8 cursor-pointer items-center gap-2 rounded-lg py-1 pl-2.5 pr-1 transition-colors max-[640px]:min-h-10 max-[640px]:py-1.5 max-[640px]:text-ui-lg ${
         active ? 'bg-selected' : 'hover:bg-surface-hover'
       }`}
       data-session-id={session.sessionId}

@@ -23,6 +23,124 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.2.12",
+    "date": "2026-10-16",
+    "zh": {
+      "sections": [
+        {
+          "title": "新增（手机远控完整 GUI）",
+          "items": [
+            "**扫码远控整套界面**：手机连同一 WiFi 扫码打开 `/app`，完整运行插件 webview（三栏壳/会话流/工具卡/思考块/子代理/输入区），Kotlin 侧内置 HTTP+SSE 服务替代官方云 relay，随机端口 + 一次性 token",
+            "**双端实时同步**：手机与电脑同一会话双向联动——流式输出镜像（sendToJsDirect 补镜像）、远端应答双投递、手机端结构变更（新建/切换/发送）向桌面广播 sessionsChanged 刷新会话列表",
+            "**已连接状态可视化**：手机 GUI 桥连上后顶栏手机图标正下方悬浮绿点（心跳入场动画）；点击弹窗切换为「已连接卡片」——连接状态（呼吸点）+ 已连接时长（秒表走表）+ 断开按钮",
+            "**桌面二维码弹窗**：portal 到 body 的居中弹窗（修复此前弹窗掉出视口不可见），URL 一键复制",
+            "**Ctrl/Cmd+Enter 换行**：输入框支持 Ctrl+Enter 在光标处插入换行（结构化输出），与 Shift+Enter 同行为，IME 合成中不误触"
+          ]
+        },
+        {
+          "title": "新增（动态工作流运行卡片·官方样式 1:1 复刻）",
+          "items": [
+            "**工作流卡片按官方客户端源码逐结构移植**：卡壳/表头/站台行/子代理药丸/产物条与官方 WorkflowRunDigest 同构；表头「工作流运行中」带官方扫光动画（animated-gradient-text）",
+            "**站台行**：阶段灯四态词汇表与官方一致——running 橙色心跳（灯鼓到 1.12 倍、光环涨到 8px 淡尽）、done 绿、pending 空环；站宽 168/站距 24 与官方设计画布同值；站头带等宽字体完成分数（如 1/4）",
+            "**子代理药丸**：官方瓦片脸（九色环按序取色 + 圆角方块 + 双胶囊眼）、状态标记（转圈/对勾/红叉）与弹入动画",
+            "**产物条**：胶囊式产物展示，超出折为 +N",
+            "journal 事件解析按引擎真实词汇重写（run-launched/phase-entered/actor-created/node-queued/node-settled）"
+          ]
+        },
+        {
+          "title": "修复（手机端适配）",
+          "items": [
+            "**设置页窄屏**：导航去掉分组标签统一高度（消除上下交错）；模型设置页双栏改单栏（渠道卡片恢复全宽横向阅读，此前被 224px 导航压到 119px 致文字逐字竖排）；使用统计活跃度四格改 2×2 横向网格、页头标题不再换行",
+            "**侧栏可点击性**：动作行加常态细边框 + 触控高度加大（手机 40px）；窄屏侧栏改浮层抽屉（修复 232px 侧栏 + 240px 主区 > 手机视口的自动折叠死锁——历史会话此前点不开的根因）",
+            "**表单控件 UA 外观重置**：暗色主题下按钮不再渲染为白色块（Chromium buttonface 根因）",
+            "**i18n 前缀修正**：remoteView 系列 key 补 app. 前缀（此前弹窗文案一直显示裸 key）",
+            "**portal 弹窗样式全局化**：modal 壳样式移入 global.less（修复懒加载 chunk 未加载时弹窗塌成文档流、掉出视口）",
+            "**品牌名统一**：工具窗标题/右键菜单文案 ZC GUI → Zai GUI"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Added (Complete phone remote GUI)",
+          "items": [
+            "Scan the QR on your phone (same Wi-Fi) to open `/app` and run the entire plugin UI — three-column shell, session stream, tool cards, reasoning, subagents, input bar — served by a built-in HTTP+SSE service on the Kotlin side instead of the official cloud relay (random port + one-time token)",
+            "Two-way live sync between phone and desktop: streaming mirrored, remote replies double-delivered, remote structure changes broadcast sessionsChanged to refresh the desktop session list",
+            "Connected state: green dot floats under the phone icon; the dialog switches to a \"Connected\" card with status, elapsed time and a disconnect button",
+            "Desktop QR dialog portaled to body (fixes the dialog rendering off-viewport), copy-URL button",
+            "Ctrl/Cmd+Enter inserts a newline in the input box (Shift+Enter equivalent), IME-safe"
+          ]
+        },
+        {
+          "title": "Added (Workflow run card · 1:1 official replica)",
+          "items": [
+            "Card shell/header/station row/agent pills/artifact strip ported structure-by-structure from the official client source; the header verb scans with the official animated-gradient-text",
+            "Station lamps use the official four-state vocabulary: running = amber heartbeat, done = green, pending = hollow ring; station width 168 / gap 24 match the official design canvas; stations show monospaced completion fractions",
+            "Agent pills use the official tile-face avatar (nine-color ring + rounded tile + capsule eyes) with spin/check/cross status marks and pop-in animation",
+            "Artifact pills collapse to +N; journal events parsed with the real engine vocabulary (hyphenated names)"
+          ]
+        },
+        {
+          "title": "Fixed (mobile adaptation)",
+          "items": [
+            "Settings nav drops group labels to unify height; models page switches from two columns to one (channel cards back to full width — previously squeezed to 119px causing per-character vertical text); usage activity becomes a 2×2 grid; page title no longer wraps",
+            "Sidebar actions get always-on borders and larger touch targets; narrow viewports use an overlay drawer (fixes the auto-collapse deadlock that made history unreachable on phones)",
+            "UA form-control reset so dark-theme buttons are no longer white blocks; app. i18n prefix fix for remoteView keys; modal shell styles moved to global.less; brand renamed to Zai GUI"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "version": "2.2.3",
+    "date": "2026-09-30",
+    "zh": {
+      "sections": [
+        {
+          "title": "修复（白字白底根因）",
+          "items": [
+            "**双主题体系分裂**：插件有两套主题变量——Less（data-theme 属性驱动）与官方 token（theme-zai-* class 驱动）。外观注入路径只设 data-theme 不设 class → 真实 IDE 环境两套变量各切各的 = 浅底白字。修复：三处写入点全部同步设置两者 + 亮色 Less 块选择器双轨（任一机制生效）"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Fixed (root cause of white-on-white text)",
+          "items": [
+            "Dual theme system split: the appearance-injection path set data-theme without the theme-zai-* class, so Less variables (backgrounds) and Tailwind tokens (text) followed different themes on real IDEs. All three writers now set both, and the light Less block accepts either selector"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "version": "2.2.2",
+    "date": "2026-09-30",
+    "zh": {
+      "sections": [
+        {
+          "title": "变更",
+          "items": [
+            "全面自测轮：14 个设置分区逐页渲染验证、双主题 WCAG 对比度审计（0 低对比项）、手机视口 375px 无溢出、/app 资源完整性守护测试、套餐余量后端端到端验证"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            "Full self-test round: all 14 settings sections render-verified, WCAG contrast audit (0 violations on both themes), 375px viewport clean, /app asset-integrity guard test, quota backend end-to-end verified"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.2.1",
     "date": "2026-09-30",
     "zh": {

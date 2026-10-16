@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TerminalIcon, SmartphoneIcon } from 'lucide-react'
 import { sendToJava } from '@/ipc/bridge'
+import { useStore } from '@/store/useStore'
 import '../styles/header.less'
 import { ConfirmDialog } from './ConfirmDialog'
 import { BackgroundTasksHeaderButton } from './BackgroundTasksPanel'
@@ -58,6 +59,8 @@ export function ChatHeader({
   regeneratingTitle,
 }: Props) {
   const { t } = useTranslation()
+  // 2.2.4 手机 GUI 桥连接状态：绿勾角标 + 点击弹窗内容切换（RemoteViewDialog 内消费）
+  const remoteSessionConnected = useStore((s) => s.remoteSessionConnected)
 
   return (
     <div className="header">
@@ -99,13 +102,22 @@ export function ChatHeader({
         <button className="icon-button" onClick={onSearch} data-tooltip={t('chat.header.searchSession')}>
           <span className="codicon codicon-search" />
         </button>
-        {/* 手机远控查看（官方 Remote Control 的局域网直连替代） */}
+        {/* 手机远控查看（官方 Remote Control 的局域网直连替代）。
+            2.2.5：手机 GUI 桥连上时按钮正下方悬浮绿点（不遮图标本体，一眼可见）；
+            点击弹窗内容随之切换为已连接卡片 */}
         <button
-          className="icon-button"
+          className={`icon-button ${remoteSessionConnected ? 'remote-connected' : ''}`}
           onClick={onOpenRemoteView}
-          data-tooltip={t('remoteView.title')}
+          data-tooltip={remoteSessionConnected ? t('app.remoteView.connectedTitle') : t('app.remoteView.title')}
         >
           <SmartphoneIcon size={16} />
+          {remoteSessionConnected && (
+            <span className="remote-connected-float" aria-label={t('app.remoteView.connectedTitle')}>
+              <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true">
+                <path d="M1.5 5.2 4 7.6 8.6 2.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          )}
         </button>
         {/* 终端入口（官方底部=终端面板，默认收起；插件形态等价物=唤起 IDE 原生终端） */}
         <button

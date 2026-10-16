@@ -39,7 +39,9 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 ## Features
 
-**Official capability fusion (new in 1.0.0)** — plugin marketplace panel (browse / install / update / toggle ZCode CLI plugins), hooks management & trust review (7 event groups, first-use manual review, fail-closed, run visualization), unified background-task panel (background bash / workflows / subagents / monitors aggregated, unified cancel), hosted off-peak queue, dynamic workflows DWF (run timeline & resume, saved-workflow management, dedicated create/amend approval views, in-run questions escalated to the user), enhanced permission responses (once / session / project scopes + deny reason), advanced settings page (whitelisted read/write of 20 official config keys), agents settings aligned with official semantics (dual scope / reserved names / project-scope stripping / full fields / two-way state); protocol face cross-checked against the official open-source source of truth across all 105 methods, with event replay after disconnects
+**Phone remote control (new in 2.2.12)** — scan a QR from your phone on the same Wi-Fi and you get the entire plugin UI, scaled for the phone — session stream, tool cards, reasoning blocks, task list, subagents and the input bar, all fully functional. Click the phone icon in the desktop header to show the QR; once scanned, phone and desktop stay in two-way sync: a message sent from the phone appears on the desktop, streaming output generated on the desktop lands on the phone live, and creating or switching a session on either side refreshes the other's session list. When connected, a green dot appears under the desktop phone icon; click it for a "Connected" card (status, elapsed time, disconnect). Works over a direct LAN link (a Kotlin-side HTTP + SSE bridge on a random port) — no cloud relay, with a one-time token in the URL as the credential. Also: the input box now supports **Ctrl/Cmd+Enter for a newline** (same as Shift+Enter), for structured writing
+
+**Official capability fusion (new in 1.0.0)** — plugin marketplace panel (browse / install / update / toggle ZCode CLI plugins), hooks management & trust review (7 event groups, first-use manual review, fail-closed, run visualization), unified background-task panel (background bash / workflows / subagents / monitors aggregated, unified cancel), hosted off-peak queue, dynamic workflows DWF (run timeline & resume, saved-workflow management, dedicated create/amend approval views, in-run questions escalated to the user; **since 2.2.12 the in-stream run card mirrors the official client** — phase heartbeat lamps, subagent tile-face pills, artifact strip, a 1:1 port of the official WorkflowRunDigest), enhanced permission responses (once / session / project scopes + deny reason), advanced settings page (whitelisted read/write of 20 official config keys), agents settings aligned with official semantics (dual scope / reserved names / project-scope stripping / full fields / two-way state); protocol face cross-checked against the official open-source source of truth across all 105 methods, with event replay after disconnects
 
 **Chat** — streaming output (thinking / content / tool calls rendered live), Markdown / Mermaid / code highlighting, thinking-time stats, message queuing (Enter while generating queues the message; queued cards can be sent or removed instantly, or steered into the running turn — the AI receives the instruction mid-turn and adjusts course without interruption, steered messages carry a ⚡ badge), edit-and-resend for the latest user message (auto rewinds that turn and regenerates), in-session scheduled sends (preset time + prompt fired automatically, with target model / new-session options and a cross-session task list), Ctrl+F in-session search (case / whole-word / regex), message anchor navigation (user-message dots + hover preview)
 
@@ -65,7 +67,23 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 ## Screenshots
 
-(All taken from ZaiGUI 1.0.0 — dev mode with mock demo data, identical rendering to the in-IDE webview)
+(All taken from ZaiGUI — dev mode with mock demo data, identical rendering to the in-IDE webview)
+
+**Phone remote control (2.2.12) — scan on the same Wi-Fi, the whole UI runs on your phone**
+
+| Phone main screen: three-column shell, fully responsive | Sidebar drawer: overlay on narrow screens |
+| :---: | :---: |
+| ![Phone main](docs/screenshots/zaigui-mobile-main.png?v=1) | ![Phone sidebar](docs/screenshots/zaigui-mobile-sidebar.png?v=1) |
+| **Desktop QR dialog (header phone icon → scan)** | **Phone Settings·Models (single column, full-width cards)** |
+| ![Remote dialog](docs/screenshots/zaigui-remote-dialog.png?v=1) | ![Phone models](docs/screenshots/zaigui-mobile-models.png?v=1) |
+| **Phone Settings·Usage (2×2 activity grid)** | **Phone settings nav (no group labels, uniform height)** |
+| ![Phone usage](docs/screenshots/zaigui-mobile-usage.png?v=1) | ![Phone settings nav](docs/screenshots/zaigui-mobile-settings-nav.png?v=1) |
+
+**Dynamic workflow run card (2.2.12, 1:1 replica of the official client)**
+
+| In-stream run card: phase heartbeat lamps + rail + subagent tile-face pills |
+| :---: |
+| ![Workflow run card](docs/screenshots/zaigui-workflow-card.png?v=1) |
 
 **Chat & Subagents**
 

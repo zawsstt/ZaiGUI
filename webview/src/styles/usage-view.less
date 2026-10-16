@@ -649,3 +649,69 @@
   min-width: 48px;
   text-align: right;
 }
+
+/* ===== 2.2.10 窄屏适配（手机完整 GUI 远控） =====
+ * 页头一行 flex（标题+额度胶囊+刷新时间+刷新钮）在 ~390px 视口下把标题挤到换行
+ * （「使用统/计」竖向断行，真机截图实锤）。窄屏改两行：标题独占一行，控件换行到
+ * 第二行、整体右对齐；各段 nowrap 防逐字断行。 */
+@media (max-width: 640px) {
+  .usage-view {
+    &__header {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+
+    &__page-title {
+      white-space: nowrap;
+      flex: 1 1 100%;
+    }
+
+    &__refresh-time {
+      white-space: nowrap;
+    }
+
+    /* 胶囊与控件在第二行从左排，spacer 失效（flex:1 在换行后会把右侧撑出空白） */
+    &__header-spacer {
+      display: none;
+    }
+  }
+}
+
+/* ===== 2.2.12 手机端数据横向阅读：活动度四格改 2×2 网格 =====
+ * 窄屏原为 flex-direction:column 逐行堆叠（一个数一行、四行才读完），改为 2×2
+ * 网格——横向阅读、两屏合一屏。divider 在网格里无意义，隐藏。 */
+@media (max-width: 640px) {
+  .usage-view {
+    &__activity-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border-primary);
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+    &__activity-item {
+      display: block;
+      background: var(--bg-secondary);
+    }
+
+    &__activity-divider {
+      display: none;
+    }
+
+    &__activity-cell {
+      padding: 10px 12px;
+    }
+
+    /* 统计三卡窄屏保持单列（数值长、并排会溢出），但内部改横向一行：
+       数值 + 标签同排，省一半纵向高度 */
+    &__stat {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 14px;
+    }
+  }
+}
+

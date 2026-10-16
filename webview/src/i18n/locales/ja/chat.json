@@ -283,5 +283,20 @@
       "interrupted": "中断",
       "superseded": "置き換え済み"
     }
+  },
+  "workflow": {
+    "running": "ワークフロー実行中",
+    "completed": "ワークフロー完了",
+    "stopped": "ワークフロー停止",
+    "untitled": "無題のワークフロー",
+    "actorsWorking": "{{n}} 個のサブエージェントが作業中",
+    "steps": "ステップ",
+    "artifacts": "成果物 {{n}} 件",
+    "toggle": "折りたたみ/展開",
+    "artifactBtn": "成果物 ({{n}})",
+    "stop": "ワークフローを停止",
+    "more": "他 {{n}} 件",
+    "stepsFmt": "{{done}}/{{total}} ステップ",
+    "actors": "サブエージェント {{n}} 個"
   }
 }

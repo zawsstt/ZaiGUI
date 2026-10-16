@@ -168,6 +168,13 @@
     "hint": "同じ Wi-Fi のスマホで QR または URL を開くと、進捗のリアルタイム閲覧とメッセージ送信ができます",
     "starting": "サービス起動中…",
     "startFailed": "起動失敗：{{error}}",
-    "stop": "サービス停止"
+    "stop": "サービス停止",
+    "connectedTitle": "スマホ接続中",
+    "cardStatus": "接続状態",
+    "cardConnected": "接続済み",
+    "cardDuration": "接続時間",
+    "cardHint": "スマホからタスクの進行状況をリアルタイムで確認し、メッセージを送信できます。切断後は再度QRコードをスキャンして再接続できます",
+    "cardDisconnect": "切断する",
+    "close": "閉じる"
   }
 }

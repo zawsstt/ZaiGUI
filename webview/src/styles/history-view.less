@@ -191,82 +191,8 @@
   }
 }
 
-/* ===== 删除确认 modal（cc-gui modal-overlay/modal-content）===== */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  padding: 20px;
-  min-width: 320px;
-  max-width: 420px;
-  box-shadow: var(--shadow-lg, var(--shadow-card));
-
-  h3 {
-    font-size: 15px;
-    color: var(--text-secondary);
-    margin-bottom: 10px;
-  }
-
-  p {
-    font-size: 13px;
-    color: var(--text-tertiary);
-    line-height: 1.6;
-    margin-bottom: 16px;
-    // 多行时自动平衡断行：防止中文文案行尾孤字（如「响。」单独成行），
-    // Chromium 114+ 支持，低版本忽略无害
-    text-wrap: balance;
-  }
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.modal-btn {
-  padding: 6px 16px;
-  border-radius: 4px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s;
-  border: 1px solid transparent;
-}
-
-.modal-btn-cancel {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  border-color: var(--border-secondary);
-
-  &:hover {
-    background: var(--bg-hover);
-  }
-}
-
-.modal-btn-primary {
-  background: var(--accent-primary);
-  color: #fff;
-
-  &:hover {
-    background: var(--accent-primary-hover);
-  }
-}
-
-.modal-btn-danger {
-  background: var(--color-danger);
-  color: #fff;
-
-  &:hover {
-    background: #c62b2b;
-  }
-}
+/* ===== 删除确认 modal（cc-gui modal-overlay/modal-content）=====
+ * 2.2.8 整块迁往 global.less：ConfirmDialog/RemoteViewDialog 改 createPortal 到 body 后，
+ * 弹窗不再经过 HistoryView 的 import 链——modal 样式留在本文件时躺在懒加载 chunk 里，
+ * 未加载过历史视图的页面上 .modal-overlay 是 position:static，弹窗整体掉到视口外
+ * （桌面端"二维码弹窗打不开"的根因，CDP 实测 dlgRect.y=视口高）。全局加载一次即可。 */

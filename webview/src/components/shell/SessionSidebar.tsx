@@ -35,6 +35,7 @@ import {
 import type { SessionInfo } from '@/types/messages'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import type { SidebarApi } from './PluginShellLayout'
+import { NARROW_VIEWPORT_PX } from './PluginShellLayout'
 import { SessionRow } from './SessionRow'
 import {
   useTaskOrganization,
@@ -105,6 +106,17 @@ export function SessionSidebar({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const ctxMenuRef = useRef<HTMLDivElement>(null)
 
+  /** 窄屏（手机抽屉模式）选中会话后自动收抽屉，露出主区（桌面无此需要） */
+  const handleSelect = (session: SessionInfo) => {
+    onSelect(session)
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.(`(max-width: ${NARROW_VIEWPORT_PX}px)`).matches
+    ) {
+      toggle()
+    }
+  }
+
   // 展开归档分区时懒加载（与 HistoryView 时代同语义）
   useEffect(() => {
     if (archiveOpen) onLoadArchived()
@@ -164,15 +176,17 @@ export function SessionSidebar({
       <SessionRow
         session={s}
         active={s.sessionId === currentSessionId}
-        onSelect={onSelect}
+        onSelect={handleSelect}
         onArchive={onArchive}
       />
     </div>
   )
 
-  /** 官方动作行基类（WorkspaceSidebar L1266：h-8 rounded-lg justify-start gap-2） */
+  /** 官方动作行基类（WorkspaceSidebar L1266：h-8 rounded-lg justify-start gap-2）。
+   *  2.2.5 可点击性强化：UA 外观重置后按钮失去默认边框，hover 前无法辨认可点——
+   *  常态细边框 + hover 提亮；窄屏（手机抽屉）加高触控目标（h-8 → h-10） */
   const actionRow =
-    'flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-left text-ui-base text-foreground transition-colors hover:bg-surface-hover hover:text-foreground'
+    'flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-surface/40 px-2.5 text-left text-ui-base text-foreground transition-colors hover:bg-surface-hover hover:border-border-hover hover:text-foreground max-[640px]:h-10 max-[640px]:text-ui-lg'
 
   const renderGroupHeader = (
     key: string,

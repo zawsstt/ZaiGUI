@@ -1419,6 +1419,16 @@ export function InputBox({ onSend, isStreaming = false, onStop, disabled = false
     }
     // 历史导航（补全关闭时）：空输入 ArrowUp 回溯 / 导航中 ArrowDown 前进
     if (handleHistoryKeyDown(e)) return
+    // 2.2.4 Ctrl/Cmd+Enter 换行（'enter' 模式下 useKeyboard 忽略该组合，这里补插换行）：
+    // 结构化输出的高频诉求——桌面 Ctrl+Enter、手机软键盘无 Shift 键时同样可用。
+    // contenteditable 用 insertLineBreak 保持与 Shift+Enter 相同的换行行为
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      document.execCommand('insertLineBreak')
+      const el = editorRef.current
+      if (el) setHasText(!!el.textContent?.trim())
+      return
+    }
     // 正常的 IME 安全发送
     handleKeyDown(e)
   }

@@ -2,7 +2,7 @@
 
 # ZaiGUI
 
-<img src="logo/zaigui-logo.png" width="120" height="120" alt="ZaiGUI" />
+<img src="logo/zaigui-logo.png?v=2" width="120" height="120" alt="ZaiGUI" />
 
 **English** · [简体中文](README.md)
 

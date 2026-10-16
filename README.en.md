@@ -71,59 +71,64 @@ This project has exactly one goal: **use ZCode's core capabilities where you wri
 
 **Phone remote control (2.2.12) — scan on the same Wi-Fi, the whole UI runs on your phone**
 
-| Phone main screen: three-column shell, fully responsive | Sidebar drawer: overlay on narrow screens |
+| Phone main screen: responsive three-column shell | Sidebar drawer: floating overlay |
 | :---: | :---: |
-| ![Phone main](docs/screenshots/zaigui-mobile-main.png?v=1) | ![Phone sidebar](docs/screenshots/zaigui-mobile-sidebar.png?v=1) |
-| **Desktop QR dialog (header phone icon → scan)** | **Phone Settings·Models (single column, full-width cards)** |
-| ![Remote dialog](docs/screenshots/zaigui-remote-dialog.png?v=1) | ![Phone models](docs/screenshots/zaigui-mobile-models.png?v=1) |
-| **Phone Settings·Usage (2×2 activity grid)** | **Phone settings nav (no group labels, uniform height)** |
-| ![Phone usage](docs/screenshots/zaigui-mobile-usage.png?v=1) | ![Phone settings nav](docs/screenshots/zaigui-mobile-settings-nav.png?v=1) |
+| <img src="docs/screenshots/zaigui-mobile-main.png?v=1" width="280" alt="Phone main" /> | <img src="docs/screenshots/zaigui-mobile-sidebar.png?v=1" width="280" alt="Phone sidebar" /> |
+| **Phone chat: streaming / tool cards / input bar** | **Phone Settings·Models: single-column full-width cards** |
+| <img src="docs/screenshots/zaigui-mobile-chat.png?v=1" width="280" alt="Phone chat" /> | <img src="docs/screenshots/zaigui-mobile-models.png?v=1" width="280" alt="Phone models" /> |
+| **Phone Settings·Usage: 2×2 activity grid** | **Phone settings nav: no group labels, uniform height** |
+| <img src="docs/screenshots/zaigui-mobile-usage.png?v=1" width="280" alt="Phone usage" /> | <img src="docs/screenshots/zaigui-mobile-settings-nav.png?v=1" width="280" alt="Phone settings nav" /> |
+
+**Desktop QR dialog (header phone icon → scan)**
+
+| <img src="docs/screenshots/zaigui-remote-dialog.png?v=1" width="880" alt="Remote dialog" /> |
+| :---: |
 
 **Dynamic workflow run card (2.2.12, 1:1 replica of the official client)**
 
 | In-stream run card: phase heartbeat lamps + rail + subagent tile-face pills |
 | :---: |
-| ![Workflow run card](docs/screenshots/zaigui-workflow-card.png?v=1) |
+| <img src="docs/screenshots/zaigui-workflow-card.png?v=1" width="880" alt="Workflow run card" /> |
 
 **Chat & Subagents**
 
 | Main session: streaming / tool-call cards / todo list | Subagent detail dialog: prompt / tool calls / full transcript |
 | :---: | :---: |
-| ![Main session](docs/screenshots/zaigui-main.png?v=6) | ![Subagent detail](docs/screenshots/zaigui-subagent.png?v=6) |
+| <img src="docs/screenshots/zaigui-main.png?v=6" width="420" alt="Main session" /> | <img src="docs/screenshots/zaigui-subagent.png?v=6" width="420" alt="Subagent detail" /> |
 | **History (search / rename / bulk delete)** | **Welcome (idle state: preset mode & thought level)** |
-| ![History](docs/screenshots/zaigui-history.png?v=6) | ![Welcome](docs/screenshots/zaigui-welcome.png?v=6) |
+| <img src="docs/screenshots/zaigui-history.png?v=6" width="420" alt="History" /> | <img src="docs/screenshots/zaigui-welcome.png?v=6" width="420" alt="Welcome" /> |
 
 **Approvals & Background Tasks (1.0.0 permission enhancements)**
 
 | Plan approval (ExitPlanMode): full plan + approve / reject feedback | Tool approval: once / remember for session / remember for project + deny reason |
 | :---: | :---: |
-| ![Plan approval](docs/screenshots/zaigui-plan-approval.png?v=6) | ![Tool approval](docs/screenshots/zaigui-permission.png?v=6) |
+| <img src="docs/screenshots/zaigui-plan-approval.png?v=6" width="420" alt="Plan approval" /> | <img src="docs/screenshots/zaigui-permission.png?v=6" width="420" alt="Tool approval" /> |
 | **Unified background-task panel: agent / bash / workflow / dynamic_workflow / monitor_mcp, cancellable (1.0.0)** | |
-| ![Background tasks](docs/screenshots/zaigui-bgtasks.png?v=6) | |
+| <img src="docs/screenshots/zaigui-bgtasks.png?v=6" width="880" alt="Background tasks" /> | |
 
 **Input Enhancements**
 
 | `@` file references (chips + completion) | `/` skill invocation completion |
 | :---: | :---: |
-| ![@ file completion](docs/screenshots/zaigui-input-at.png?v=6) | ![/ skill completion](docs/screenshots/zaigui-input-slash.png?v=6) |
+| <img src="docs/screenshots/zaigui-input-at.png?v=6" width="420" alt="@ file completion" /> | <img src="docs/screenshots/zaigui-input-slash.png?v=6" width="420" alt="/ skill completion" /> |
 
 **Settings (five new tabs in 1.0.0: Marketplace / Hooks / Off-peak / Workflows / Advanced)**
 
 | Basic (theme / font / language / environment) | Models (built-in channels + third-party toggles) |
 | :---: | :---: |
-| ![Basic](docs/screenshots/zaigui-settings-basic.png?v=6) | ![Models](docs/screenshots/zaigui-settings-models.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-basic.png?v=6" width="420" alt="Basic" /> | <img src="docs/screenshots/zaigui-settings-models.png?v=6" width="420" alt="Models" /> |
 | **Plugin marketplace: browse / install / update / toggle (1.0.0)** | **Hooks: 7-event view + trust review (1.0.0)** |
-| ![Marketplace](docs/screenshots/zaigui-settings-market.png?v=6) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-market.png?v=6" width="420" alt="Marketplace" /> | <img src="docs/screenshots/zaigui-settings-hooks.png?v=6" width="420" alt="Hooks" /> |
 | **Advanced: 20 official ConfigKeys (1.0.0)** | **Off-peak queue (1.0.0)** |
-| ![Advanced](docs/screenshots/zaigui-settings-advanced.png?v=6) | ![Off-peak](docs/screenshots/zaigui-settings-offpeak.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-advanced.png?v=6" width="420" alt="Advanced" /> | <img src="docs/screenshots/zaigui-settings-offpeak.png?v=6" width="420" alt="Off-peak" /> |
 | **Workflows: saved workflows, script + mermaid (1.0.0)** | **Agent editor: full official-semantics fields (1.0.0)** |
-| ![Workflows](docs/screenshots/zaigui-settings-workflows.png?v=6) | ![Agents](docs/screenshots/zaigui-settings-agents.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-workflows.png?v=6" width="420" alt="Workflows" /> | <img src="docs/screenshots/zaigui-settings-agents.png?v=6" width="420" alt="Agents" /> |
 | **Usage** | **Memory** |
-| ![Usage](docs/screenshots/zaigui-settings-usage.png?v=6) | ![Memory](docs/screenshots/zaigui-settings-memory.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-usage.png?v=6" width="420" alt="Usage" /> | <img src="docs/screenshots/zaigui-settings-memory.png?v=6" width="420" alt="Memory" /> |
 | **Skills (three-source scan & enablement)** | **MCP (servers / tools / logs)** |
-| ![Skills](docs/screenshots/zaigui-settings-skills.png?v=6) | ![MCP](docs/screenshots/zaigui-settings-mcp.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-skills.png?v=6" width="420" alt="Skills" /> | <img src="docs/screenshots/zaigui-settings-mcp.png?v=6" width="420" alt="MCP" /> |
 | **Browser (browser-use host config)** | |
-| ![Browser](docs/screenshots/zaigui-settings-browser.png?v=6) | |
+| <img src="docs/screenshots/zaigui-settings-browser.png?v=6" width="880" alt="Browser" /> | |
 
 ## Build from source
 

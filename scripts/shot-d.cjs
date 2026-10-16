@@ -56,7 +56,24 @@ async function main() {
     hash: '',
     size: MOBILE,
     waitMs: 4200,
-    assert: async (wc) => js(wc, proofText(['.welcome__greeting', '#plugin-sidebar', 'h1'])),
+    setup: async (wc) => {
+      // 确保侧栏抽屉展开（点击顶栏侧栏开关；窄屏下默认可能已收起）
+      await js(wc, `(() => {
+        const side = document.getElementById('plugin-sidebar');
+        const drawerOpen = side && String(side.className).includes('absolute');
+        if (drawerOpen) return 'drawer-already-open';
+        const btn = [...document.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.getAttribute('data-tooltip') || '').includes('侧栏'));
+        if (btn) { btn.click(); return 'toggle-clicked'; }
+        return 'toggle-not-found';
+      })()`);
+      await js(wc, `new Promise(r => setTimeout(r, 800))`);
+    },
+    assert: async (wc) => js(wc, `(() => {
+      const side = document.getElementById('plugin-sidebar');
+      const open = side && String(side.className).includes('absolute');
+      const rows = document.querySelectorAll('[data-session-id]').length;
+      return 'drawer=' + (open ? 'open' : 'closed') + '|rows=' + rows;
+    })()`),
   });
 
   // ---- 手机视口：设置·模型设置（单栏全宽卡片 + 横滑导航）----
@@ -84,6 +101,30 @@ async function main() {
     size: MOBILE,
     waitMs: 4000,
     assert: async (wc) => js(wc, proofText(['.settings-view__title', '.settings-view__nav-item'])),
+  });
+
+  // ---- 手机视口：对话视图（mock 会话 + 工具卡 + 输入区，手机端真实对话形态）----
+  await capture(app, {
+    name: 'zaigui-mobile-chat.png',
+    hash: '',
+    size: MOBILE,
+    waitMs: 4200,
+    setup: async (wc) => {
+      // 窄屏抽屉默认展开（实测 'drawer=open' 无需点击）——直接点会话行进入对话
+      // （行点击的 handleSelect 会自动收起抽屉露出主区）
+      await js(wc, `(() => {
+        const row = document.querySelector('[data-session-id]');
+        if (row) { row.click(); return 'session-clicked'; }
+        return 'no-session';
+      })()`);
+      await js(wc, `new Promise(r => setTimeout(r, 3000))`);
+    },
+    assert: async (wc) => js(wc, `(() => {
+      const msgs = document.querySelectorAll('.msg, [class*="message"]').length;
+      const input = !!document.querySelector('.chat-input-box, [contenteditable]');
+      const title = document.querySelector('h1, .session-title')?.textContent?.trim().slice(0,30) || '';
+      return 'msgs=' + msgs + '|input=' + input + '|title=' + title;
+    })()`),
   });
 
   console.log('group D shots done');

@@ -71,59 +71,64 @@ ZaiGUI 是开源项目 **[zcgui](https://github.com/csuftt/zcode-jetbrains-plugi
 
 **手机远控（2.2.12）— 同一 WiFi 扫码，整套界面在手机上跑**
 
-| 手机主界面：三栏壳自适应 + 完整输入区 | 侧栏抽屉：窄屏浮层，会话列表可滑 |
+| 手机主界面：三栏壳自适应 | 侧栏抽屉：浮动覆盖层 |
 | :---: | :---: |
-| ![手机主界面](docs/screenshots/zaigui-mobile-main.png?v=1) | ![手机侧栏](docs/screenshots/zaigui-mobile-sidebar.png?v=1) |
-| **电脑端二维码弹窗（顶栏手机图标 → 扫码连接）** | **手机设置·模型页（单栏全宽卡片横向阅读）** |
-| ![手机远控弹窗](docs/screenshots/zaigui-remote-dialog.png?v=1) | ![手机模型页](docs/screenshots/zaigui-mobile-models.png?v=1) |
-| **手机设置·使用统计（2×2 活动度网格）** | **手机设置导航（无分组标签，等高横滑）** |
-| ![手机使用统计](docs/screenshots/zaigui-mobile-usage.png?v=1) | ![手机设置导航](docs/screenshots/zaigui-mobile-settings-nav.png?v=1) |
+| <img src="docs/screenshots/zaigui-mobile-main.png?v=1" width="280" alt="手机主界面" /> | <img src="docs/screenshots/zaigui-mobile-sidebar.png?v=1" width="280" alt="手机侧栏" /> |
+| **手机对话：流式输出 / 工具卡 / 输入区** | **手机设置·模型页：单栏全宽卡片** |
+| <img src="docs/screenshots/zaigui-mobile-chat.png?v=1" width="280" alt="手机对话" /> | <img src="docs/screenshots/zaigui-mobile-models.png?v=1" width="280" alt="手机模型页" /> |
+| **手机设置·使用统计：2×2 活动度网格** | **手机设置导航：无分组标签等高横滑** |
+| <img src="docs/screenshots/zaigui-mobile-usage.png?v=1" width="280" alt="手机使用统计" /> | <img src="docs/screenshots/zaigui-mobile-settings-nav.png?v=1" width="280" alt="手机设置导航" /> |
+
+**电脑端二维码弹窗（顶栏手机图标 → 扫码连接）**
+
+| <img src="docs/screenshots/zaigui-remote-dialog.png?v=1" width="880" alt="手机远控弹窗" /> |
+| :---: |
 
 **动态工作流运行卡片（2.2.12，官方客户端样式 1:1 复刻）**
 
 | 消息流内嵌运行卡：阶段心跳灯 + 连接轨 + 子代理瓦片脸药丸 |
 | :---: |
-| ![工作流运行卡](docs/screenshots/zaigui-workflow-card.png?v=1) |
+| <img src="docs/screenshots/zaigui-workflow-card.png?v=1" width="880" alt="工作流运行卡" /> |
 
 **对话与子代理**
 
 | 主会话：流式输出 / 工具调用卡 / 任务清单 | 子代理详情弹窗：任务指令 / 工具调用 / 完整转录 |
 | :---: | :---: |
-| ![主会话](docs/screenshots/zaigui-main.png?v=6) | ![子代理详情](docs/screenshots/zaigui-subagent.png?v=6) |
+| <img src="docs/screenshots/zaigui-main.png?v=6" width="420" alt="主会话" /> | <img src="docs/screenshots/zaigui-subagent.png?v=6" width="420" alt="子代理详情" /> |
 | **历史会话（搜索 / 重命名 / 批量删除）** | **欢迎页（待命态可预选模式与思考级别）** |
-| ![历史会话](docs/screenshots/zaigui-history.png?v=6) | ![欢迎页](docs/screenshots/zaigui-welcome.png?v=6) |
+| <img src="docs/screenshots/zaigui-history.png?v=6" width="420" alt="历史会话" /> | <img src="docs/screenshots/zaigui-welcome.png?v=6" width="420" alt="欢迎页" /> |
 
 **审批与后台任务（1.0.0 权限应答增强）**
 
 | 计划审批（ExitPlanMode）：计划全文 + 批准 / 拒绝反馈 | 工具执行审批：仅本次 / 本会话记住 / 本项目记住 + 拒绝理由 |
 | :---: | :---: |
-| ![计划审批](docs/screenshots/zaigui-plan-approval.png?v=6) | ![工具执行审批](docs/screenshots/zaigui-permission.png?v=6) |
+| <img src="docs/screenshots/zaigui-plan-approval.png?v=6" width="420" alt="计划审批" /> | <img src="docs/screenshots/zaigui-permission.png?v=6" width="420" alt="工具执行审批" /> |
 | **后台任务统一面板：agent / bash / workflow / dynamic_workflow / monitor_mcp 聚合，可取消（1.0.0）** | |
-| ![后台任务](docs/screenshots/zaigui-bgtasks.png?v=6) | |
+| <img src="docs/screenshots/zaigui-bgtasks.png?v=6" width="880" alt="后台任务" /> | |
 
 **输入增强**
 
 | `@` 引用文件（chip 化 + 补全） | `/` 技能调用补全 |
 | :---: | :---: |
-| ![@ 文件补全](docs/screenshots/zaigui-input-at.png?v=6) | ![/ 技能补全](docs/screenshots/zaigui-input-slash.png?v=6) |
+| <img src="docs/screenshots/zaigui-input-at.png?v=6" width="420" alt="@ 文件补全" /> | <img src="docs/screenshots/zaigui-input-slash.png?v=6" width="420" alt="/ 技能补全" /> |
 
 **设置中心（1.0.0 新增五个页签：插件市场 / Hooks / 闲时任务 / 工作流 / 高级配置）**
 
 | 基础设置（主题 / 字体 / 语言 / 环境） | 模型管理（内置渠道 + 第三方启停） |
 | :---: | :---: |
-| ![基础设置](docs/screenshots/zaigui-settings-basic.png?v=6) | ![模型管理](docs/screenshots/zaigui-settings-models.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-basic.png?v=6" width="420" alt="基础设置" /> | <img src="docs/screenshots/zaigui-settings-models.png?v=6" width="420" alt="模型管理" /> |
 | **插件市场：浏览 / 安装 / 更新 / 启停（1.0.0）** | **Hooks：7 事件可视 + 信任审核（1.0.0）** |
-| ![插件市场](docs/screenshots/zaigui-settings-market.png?v=6) | ![Hooks](docs/screenshots/zaigui-settings-hooks.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-market.png?v=6" width="420" alt="插件市场" /> | <img src="docs/screenshots/zaigui-settings-hooks.png?v=6" width="420" alt="Hooks" /> |
 | **高级配置：20 项官方 ConfigKey 白名单读写（1.0.0）** | **闲时任务 off-peak 队列（1.0.0）** |
-| ![高级配置](docs/screenshots/zaigui-settings-advanced.png?v=6) | ![闲时任务](docs/screenshots/zaigui-settings-offpeak.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-advanced.png?v=6" width="420" alt="高级配置" /> | <img src="docs/screenshots/zaigui-settings-offpeak.png?v=6" width="420" alt="闲时任务" /> |
 | **工作流：saved workflows 管理，script + mermaid（1.0.0）** | **子代理编辑器：官方语义全字段对齐（1.0.0）** |
-| ![工作流](docs/screenshots/zaigui-settings-workflows.png?v=6) | ![子代理](docs/screenshots/zaigui-settings-agents.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-workflows.png?v=6" width="420" alt="工作流" /> | <img src="docs/screenshots/zaigui-settings-agents.png?v=6" width="420" alt="子代理" /> |
 | **用量查询** | **记忆** |
-| ![用量查询](docs/screenshots/zaigui-settings-usage.png?v=6) | ![记忆](docs/screenshots/zaigui-settings-memory.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-usage.png?v=6" width="420" alt="用量查询" /> | <img src="docs/screenshots/zaigui-settings-memory.png?v=6" width="420" alt="记忆" /> |
 | **技能（三来源扫描与启用管理）** | **MCP（服务器 / 工具 / 日志）** |
-| ![技能](docs/screenshots/zaigui-settings-skills.png?v=6) | ![MCP](docs/screenshots/zaigui-settings-mcp.png?v=6) |
+| <img src="docs/screenshots/zaigui-settings-skills.png?v=6" width="420" alt="技能" /> | <img src="docs/screenshots/zaigui-settings-mcp.png?v=6" width="420" alt="MCP" /> |
 | **浏览器（browser-use 宿主配置）** | |
-| ![浏览器](docs/screenshots/zaigui-settings-browser.png?v=6) | |
+| <img src="docs/screenshots/zaigui-settings-browser.png?v=6" width="880" alt="浏览器" /> | |
 
 ## 从源码构建
 

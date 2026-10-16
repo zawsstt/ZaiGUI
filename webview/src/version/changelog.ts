@@ -23,6 +23,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    "version": "2.2.13",
+    "date": "2026-10-16",
+    "zh": {
+      "sections": [
+        {
+          "title": "变更（品牌 Logo 换新）",
+          "items": [
+            "**3D 立体 Z 品牌图标**：全新立体造型——三块分离笔画（上梁/斜笔/下梁），每块白色渐变顶面 + 深灰厚度侧面，斜向光源；下横梁加长至全画布最宽（视觉压住重心）",
+            "**全位置同步替换**：ToolWindow/菜单图标、插件 Logo（亮/暗两主题）、欢迎页水印、模型图标 fallback、README 头部品牌图（矢量重绘，全位置无水印、无位图依赖）",
+            "欢迎页水印/模型 fallback 由内联矢量组件渲染（ZaiLogo），黑白双主题自动适配；README/Marketplace 图由 Edge headless 从源 SVG 透明渲染生成"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "sections": [
+        {
+          "title": "Changed (brand logo refresh)",
+          "items": [
+            "New 3D embossed \"Z\" brand mark: three separated strokes (top bar / diagonal / bottom bar), each with a white gradient face and dark-gray extruded side under a diagonal light; bottom bar extended to the widest stroke for visual balance",
+            "Applied everywhere: tool-window/menu icon, plugin logo (light/dark), welcome watermark, model-icon fallback, README header image — all vector-redrawn (no watermark, no bitmap dependency)",
+            "Welcome watermark and model fallback render from the inline ZaiLogo component (adapts to both themes); README/Marketplace PNGs generated from the source SVG via headless Edge"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "2.2.12",
     "date": "2026-10-16",
     "zh": {

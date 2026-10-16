@@ -1,12 +1,27 @@
 <svg viewBox="0 0 100 100" version="1.1" xmlns="http://www.w3.org/2000/svg">
-  <!-- ZaiGUI 品牌 ToolWindow 图标：#1b1b1a 圆角方底 + 白色切角粗 Z（矢量重绘自 logo/zaigui-logo.png，三块多边形 stencil 造型，斜线斜率 -0.7 沿袭旧版 30/42≈0.706） -->
-  <rect width="100" height="100" rx="16" fill="#1b1b1a"/>
-  <g fill="#FFFFFF">
-    <!-- 上横梁：右端斜切 -->
-    <polygon points="21,25 50,25 44.75,32.5 21,32.5"/>
-    <!-- 中间粗斜笔 -->
-    <polygon points="55,25 79,25 49.25,67.5 25.25,67.5"/>
-    <!-- 下横梁：左端斜切 -->
-    <polygon points="54.25,67.5 77.5,67.5 77.5,75 49,75"/>
+  <!-- ZaiGUI 品牌图标（2.2.13）：#1b1b1a 圆角方底 + 3D 立体白 Z
+       三块分离笔画（上梁/斜笔/下梁），每块 = 白色顶面渐变 + 深灰厚度侧面（下/右挤出）
+       斜率沿袭品牌 -0.72（30/42≈0.714）；顶面左亮右略暗、侧面上浅下深，模拟斜向光源 -->
+  <defs>
+    <linearGradient id="zg-face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F2F2F2"/>
+      <stop offset="100%" stop-color="#DCDCDC"/>
+    </linearGradient>
+    <linearGradient id="zg-side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8A8A8A"/>
+      <stop offset="100%" stop-color="#3A3A3A"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="15" fill="#1b1b1a"/>
+  <g fill="url(#zg-side)">
+    <polygon points="17,33.5 54.5,33.5 56.7,36.9 17,36.9"/>
+    <polygon points="30,66 54,66 56.2,69.4 30,69.4"/>
+    <polygon points="20,75.5 88,75.5 88,78.9 20,78.9"/>
+  </g>
+  <g fill="url(#zg-face)">
+    <polygon points="17,24 62,24 54.5,33.5 17,33.5"/>
+    <polygon points="62,24 86,24 54,66 30,66"/>
+    <polygon points="54,66 88,66 88,75.5 20,75.5"/>
   </g>
 </svg>
